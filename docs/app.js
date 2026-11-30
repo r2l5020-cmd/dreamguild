@@ -173,7 +173,7 @@ function buildChatBar() {
   if (document.getElementById("chatbar")) return;
   const f = document.createElement("form");
   f.id = "chatbar"; f.className = "chatbar hit"; f.dataset.form = "bar"; f.autocomplete = "off";
-  f.innerHTML = '<button type="button" class="helpb" data-act="help" title="DREAM GUILD 사용법">❓ 도움말</button><button type="button" class="statb" data-act="status" title="지금 상태 팻말 걸기">📌 상태</button><span class="who" id="barWho"></span><label for="sayIn" class="sr">메시지</label><input id="sayIn" maxlength="200" autocomplete="off"><button type="submit" class="send">말하기</button><button type="button" class="jumpb" data-act="jump" title="점프 (↑ 키)">⤴ 점프</button><button type="button" class="log" data-act="openLog" title="채팅 기록 보기">💬 기록</button>';
+  f.innerHTML = '<button type="button" class="helpb" data-act="help" title="DREAM GUILD 사용법">❓ 도움말</button><button type="button" class="statb" data-act="status" title="지금 상태 팻말 걸기">📌 상태</button><span class="who" id="barWho"></span><label for="sayIn" class="sr">메시지</label><input id="sayIn" maxlength="200" autocomplete="off"><button type="submit" class="send">말하기</button><button type="button" class="jumpb" data-act="jump" title="점프 (스페이스, 길게 누르면 더 높이)">⤴ 점프</button><button type="button" class="log" data-act="openLog" title="채팅 기록 보기">💬 기록</button>';
   const inp = f.querySelector("input");
   f.addEventListener("pointerdown", () => D.wantFocus(true));
   inp.addEventListener("focus", () => {
@@ -185,7 +185,6 @@ function buildChatBar() {
   inp.addEventListener("keydown", (e) => {
     if (e.key === "Escape") { e.preventDefault(); exitWalk(); return; }
     if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !inp.value) { e.preventDefault(); walkKeys.add(e.key); }
-    if (e.key === "ArrowUp" && !inp.value) { e.preventDefault(); if (!e.repeat) chargeJump(); }
   });
   inp.addEventListener("keyup", (e) => walkKeys.delete(e.key));
   document.body.appendChild(f);
@@ -268,7 +267,7 @@ function paintAll() {
 /* 살짝 걸어 다니기 */
 setInterval(() => {
   MEMBERS.forEach((m) => {
-    const el = PAL[m.id]; if (!el || asleep(m.id) || (S.say && m.id === S.me) || (S.walk && m.id === S.me) || S.hover === m.id) return;
+    const el = PAL[m.id]; if (!el || asleep(m.id) || (S.say && m.id === S.me) || (S.walk && m.id === S.me) || (m.id === S.me && Date.now() - (S.keyWalkAt || 0) < 8000) || S.hover === m.id) return;
     if (Math.random() < 0.12) {
       const dx = Math.round((Math.random() - 0.5) * 34);
       el.classList.add("walk"); el.style.transform = "translateX(" + dx + "px)";
@@ -304,9 +303,10 @@ function goHome() {
 let lastFrame = performance.now();
 function walkLoop(now) {
   const dt = Math.min(0.05, (now - lastFrame) / 1000); lastFrame = now;
-  if (S.walk && S.me) {
+  if (S.me && (S.walk || walkKeys.size || wasMoving)) {
     const dir = (walkKeys.has("ArrowRight") ? 1 : 0) - (walkKeys.has("ArrowLeft") ? 1 : 0), el = PAL[S.me];
     if (dir) {
+      S.face = dir;
       const i = MEMBERS.findIndex((m) => m.id === S.me), W = window.innerWidth;
       const x = Math.max(42, Math.min(W - 42, palX(S.me, i) + dir * 230 * dt));
       POS[S.me].f = x / W; el.style.left = Math.round(x - 42) + "px";
@@ -329,7 +329,7 @@ function paintSay() {
   const k = S.me || "";
   if (paintSay._k === k) return; paintSay._k = k;
   who.innerHTML = S.me ? '<img src="' + IMG(S.me) + '" alt="">' + esc(byId(S.me).name) : "";
-  inp.placeholder = S.me ? "말하면 머리 위에 말풍선이 떠요 · Enter 보내기 · 비어 있을 때 ← → 걷기, ↑ 점프" : "먼저 누구로 들어갈지 골라 주세요";
+  inp.placeholder = S.me ? "말하면 머리 위에 말풍선이 떠요 · Enter 보내기 · 채팅창 밖에서 ← → 걷기, 스페이스 점프" : "먼저 누구로 들어갈지 골라 주세요";
 }
 function openSay() { enterWalk(); }
 function closeSay(keepFocus) { exitWalk(keepFocus); }
@@ -580,6 +580,8 @@ function sfx(kind, vol) {
     else if (kind === "check") { tone("triangle", 988, 0, 0, 0.12, v); tone("triangle", 1319, 0, 0.08, 0.2, v); tone("sine", 1976, 0, 0.15, 0.28, v * 0.45); }
     else if (kind === "add") tone("triangle", 660, 990, 0, 0.1, v * 0.6);
     else if (kind === "tick") tone("square", 1800, 0, 0, 0.025, v * 0.35);
+    else if (kind === "zap") { tone("sawtooth", 900, 260, 0, 0.16, v * 0.4); tone("triangle", 1500, 700, 0.03, 0.12, v * 0.5); }
+    else if (kind === "boom") { tone("triangle", 230, 55, 0, 0.3, v); tone("sine", 660, 1320, 0.05, 0.3, v * 0.5); }
     else if (kind === "note") { tone("sine", 784, 0, 0, 0.14, v); tone("sine", 1047, 0, 0.12, 0.22, v); }
   } catch (e) {}
 }
@@ -1126,10 +1128,12 @@ function helpHTML() {
       "<b>내 캐릭터</b>를 누르면 레벨·골드·HP/MP·스킬·옷장이 보이고, <b>다른 사람</b>을 누르면 이름·직업·HP·MP가 보여요.",
       "<b>모닥불</b>을 누르면 이번 주 팀 소식과 팀 목표 XP가 보여요. 끌면 캐릭터 줄 위치를 옮길 수 있어요.",
     ]) +
-    sec("💬", "채팅 · 걷기 · 점프", [
+    sec("💬", "채팅 · 걷기 · 점프 · 스킬", [
       "맨 아래 채팅창에 쓰고 " + k("Enter") + "를 누르면 내 캐릭터 머리 위에 말풍선이 " + (BUBBLE_MS / 1000) + "초 동안 떠요. " + (WEB ? "하늘 시계 오른쪽 <b>채팅 기록</b>에 늘 남아 있어서 놓쳐도 괜찮아요. " : "") + "전체 기록은 「💬 기록」에서 봐요.",
       "누가 마을에 들어오고 나간 시간도 채팅 기록에 남아요.",
-      "채팅창이 비어 있을 때 " + k("←") + " " + k("→") + "로 걷고, " + k("↑") + "로 점프해요. <b>길게 눌렀다 떼면</b> 더 높이 뛰어요. 채팅창 밖에서는 " + k("스페이스") + ", 또는 「⤴ 점프」 버튼도 돼요.",
+      "마을을 한 번 누른 뒤 " + k("←") + " " + k("→") + "로 걷고, " + k("스페이스") + "로 점프해요. <b>길게 눌렀다 떼면</b> 더 높이 뛰어요. 「⤴ 점프」 버튼도 돼요.",
+      "채팅은 <b>채팅창을 눌러야</b> 써져요. 채팅창이 비어 있을 땐 그 안에서도 " + k("←") + " " + k("→") + "로 걸을 수 있어요. " + k("Esc") + "나 마을을 누르면 채팅창에서 나와요.",
+      "<b>직업 스킬</b>: " + k("Ctrl") + "을 눌렀다 떼면 바라보는 쪽으로 날리고(🚀 ⚽ 🎵 🎨 ✈️ ✨), " + k("Alt") + "는 내 둘레로 펼쳐요. 걸으면서도 돼요. <b>Lv.5 · 10 · 15</b>마다 더 많이·크게·화려해져요. 보기만 하는 효과라 XP·HP·MP는 그대로예요.",
       "내 점프와 걷기는 동료들 화면에도 그대로 보여요.",
     ]) +
     sec("✉", "쪽지", [
@@ -1633,6 +1637,151 @@ async function harvestPlant() {
   announce(sd.icon + " " + byId(S.me).name + " 님이 " + sd.name + "을(를) 수확했어요! +" + sd.gold + " 골드");
 }
 
+/* ---------- 직업 스킬 (Ctrl = 날리기, Alt = 펼치기) ----------
+   보기만 하는 효과예요(XP·HP·MP는 안 바뀌어요). 레벨이 오를수록 더 많이·크게·화려하게.
+   동료 화면에도 desk-move 방송({id, sk, lv, d})으로 똑같이 보여요. */
+const JOB_FX = {
+  youngmin: { shot: "🚀", sname: "로켓 발사", burst: "💥", bname: "집중 포격", parts: ["💥", "🔥", "✴️", "🎖"], trail: "💨", path: "straight", tilt: 45, color: "#ff8a3d" },
+  seonhan: { shot: "✨", sname: "빛의 화살", burst: "🕊", bname: "평화의 비둘기", parts: ["🕊", "✨", "🤍", "✦"], trail: "✦", path: "straight", tilt: 0, color: "#ffd84a" },
+  hyein: { shot: "🎵", sname: "음표 날리기", burst: "🌟", bname: "스포트라이트", parts: ["🌟", "🎶", "💖", "✨"], trail: "♪", path: "wave", tilt: 0, color: "#ff6fd2" },
+  siwon: { shot: "⚽", sname: "캐논 슛", burst: "🏆", bname: "골 세리머니", parts: ["🎉", "⚽", "🏆", "🎊"], trail: "💨", path: "bounce", tilt: 0, spin: true, color: "#4fc3ff" },
+  jina: { shot: "🎨", sname: "물감 방울", burst: "🌈", bname: "무지개 붓질", parts: ["🎨", "🖌", "🌈", "💜"], trail: "●", path: "arc", tilt: 0, splat: true, color: "#a77bff" },
+  eunhwan: { shot: "✈️", sname: "종이비행기", burst: "🗺", bname: "출발 깃발", parts: ["🧳", "📍", "🗺", "✈️"], trail: "☁️", path: "glide", tilt: 45, color: "#3fd99a" },
+};
+const JOB_DEF = { shot: "⭐", sname: "별 던지기", burst: "✨", bname: "반짝반짝", parts: ["✨", "⭐", "💫"], trail: "✦", path: "straight", tilt: 0, color: "#ffd84a" };
+const skillTier = (lv) => (lv < 5 ? 1 : lv < 10 ? 2 : lv < 15 ? 3 : 4);
+const SK_RM = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+let lastCast = 0;
+function castJobFx(kind) {
+  if (!S.me || S.mini || !PAL[S.me]) return;
+  const now = Date.now(); if (now - lastCast < 380) return; lastCast = now;
+  const lv = myLv(), d = S.face || 1;
+  playJobFx(S.me, kind, lv, d, false);
+  if (store) store.sendMove({ id: S.me, sk: kind, lv, d });
+}
+function fxEl(cls, html, x, y) {
+  const e = document.createElement("div"); e.className = "skfx " + cls; e.setAttribute("aria-hidden", "true");
+  e.innerHTML = html; e.style.left = x + "px"; e.style.top = y + "px"; document.body.appendChild(e); return e;
+}
+function palCenter(id) { const el = PAL[id], av = el && (el.querySelector(".av") || el); if (!av) return null; const r = av.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height * 0.45, h: r.height }; }
+function skillLabel(id, txt, t, color) {
+  const c = palCenter(id); if (!c) return;
+  const e = fxEl("sklabel t" + t, txt + (t > 1 ? " " + "★".repeat(t - 1) : ""), c.x, c.y - c.h * 0.9);
+  e.style.setProperty("--skc", color); setTimeout(() => e.remove(), 1100);
+}
+function playJobFx(id, kind, lv, d, remote) {
+  const J = JOB_FX[id] || JOB_DEF, t = skillTier(+lv || 1), el = PAL[id];
+  if (!el || (S.mini && id !== S.me)) return;
+  d = d < 0 ? -1 : 1;
+  el.classList.remove("cast"); void el.offsetWidth; el.classList.add("cast"); setTimeout(() => el.classList.remove("cast"), 360);
+  skillLabel(id, kind === "shot" ? J.shot + " " + J.sname : J.burst + " " + J.bname, t, J.color);
+  sfx(kind === "shot" ? "zap" : "boom", remote ? 0.35 : 0.9);
+  if (SK_RM) return;
+  if (kind === "shot") shootFx(id, J, t, d); else burstFx(id, J, t);
+}
+/* 날리기: 레벨에 따라 1~4발, 멀리·크게, Lv5부터 꼬리, Lv10부터 빛, 끝에서 터짐 */
+function shootFx(id, J, t, d) {
+  const c = palCenter(id); if (!c) return;
+  const W = window.innerWidth, dist = Math.min(W * 0.8, 240 + 110 * t), size = 22 + 6 * t, dur = 620 + 60 * t;
+  for (let k = 0; k < t; k++) {
+    setTimeout(() => {
+      const oy = (k - (t - 1) / 2) * 16, x0 = c.x + d * 22, y0 = c.y + oy;
+      const p = fxEl("skshot" + (t >= 3 ? " glow" : ""), J.shot, x0, y0);
+      p.style.fontSize = size + "px"; p.style.setProperty("--skc", J.color);
+      const rot = J.tilt ? (d > 0 ? J.tilt : -J.tilt) : 0, fl = (J.tilt && d < 0) ? " scaleX(-1)" : "";
+      const N = 12, frames = [];
+      for (let i = 0; i <= N; i++) {
+        const f = i / N; let dy = 0, r = rot;
+        if (J.path === "wave") dy = Math.sin(f * Math.PI * 3) * 14;
+        else if (J.path === "bounce") dy = -Math.abs(Math.sin(f * Math.PI * 2.5)) * 38;
+        else if (J.path === "arc") dy = -Math.sin(f * Math.PI) * 46;
+        else if (J.path === "glide") dy = -f * 40 + Math.sin(f * Math.PI * 2) * 8;
+        if (J.spin) r = d * f * 900;
+        frames.push({ transform: "translate(-50%,-50%) translate(" + (d * dist * f) + "px," + dy + "px) rotate(" + r + "deg)" + fl, opacity: f > 0.9 ? 0 : 1 });
+      }
+      const an = p.animate(frames, { duration: dur, easing: "linear" });
+      let trail = 0;
+      if (t >= 2) trail = setInterval(() => {
+        const r = p.getBoundingClientRect(); if (!r.width) return;
+        const tr = fxEl("sktrail", J.trail, r.left + r.width / 2 - d * size * 0.4, r.top + r.height / 2);
+        tr.style.color = J.color; tr.style.fontSize = Math.round(size * 0.5) + "px"; setTimeout(() => tr.remove(), 520);
+      }, 55);
+      an.onfinish = () => {
+        clearInterval(trail);
+        const r = p.getBoundingClientRect(); p.remove();
+        const ex = x0 + d * dist * 0.92, ey = y0 + (J.path === "glide" ? -36 : 0);
+        if (t >= 2 || J.splat) popFx(ex, ey, J, J.splat ? 7 + t : 3 + t, 40 + 14 * t, 0.55);
+      };
+      if (k === 0) hitPals(id, c.x, d, dist, dur);
+    }, k * 95);
+  }
+}
+/* 지나가는 길에 있는 동료가 살짝 움찔 + 반짝 (보기만) */
+function hitPals(id, x0, d, dist, dur) {
+  MEMBERS.forEach((m) => {
+    if (m.id === id || !PAL[m.id] || asleep(m.id)) return;
+    const c = palCenter(m.id); if (!c) return;
+    const rel = (c.x - x0) * d; if (rel < 20 || rel > dist) return;
+    setTimeout(() => {
+      const el = PAL[m.id]; if (!el) return;
+      el.classList.remove("skhit"); void el.offsetWidth; el.classList.add("skhit"); setTimeout(() => el.classList.remove("skhit"), 420);
+      const s = fxEl("skspark", "✦", c.x, c.y); setTimeout(() => s.remove(), 600);
+    }, dur * (rel / dist));
+  });
+}
+function popFx(x, y, J, n, R, sc) {
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + Math.random() * 0.5, rr = R * (0.6 + Math.random() * 0.5);
+    const q = fxEl("skpart", J.parts[i % J.parts.length], x, y);
+    q.style.fontSize = Math.round(16 * (sc || 1) + 8) + "px";
+    q.animate([{ transform: "translate(-50%,-50%) scale(.4)", opacity: 1 },
+      { transform: "translate(-50%,-50%) translate(" + Math.cos(a) * rr + "px," + (Math.sin(a) * rr - 10) + "px) scale(1)", opacity: 1, offset: 0.6 },
+      { transform: "translate(-50%,-50%) translate(" + Math.cos(a) * rr * 1.1 + "px," + (Math.sin(a) * rr + 16) + "px) scale(.8)", opacity: 0 }],
+      { duration: 700, easing: "cubic-bezier(.2,.7,.3,1)" }).onfinish = () => q.remove();
+  }
+}
+/* 펼치기: 내 둘레로 고리 + 이모지 폭죽. Lv5부터 고리 2개, Lv10부터 빛기둥, Lv15부터 별비 */
+function burstFx(id, J, t) {
+  const c = palCenter(id); if (!c) return;
+  for (let k = 0; k < (t >= 2 ? 2 : 1); k++) {
+    const ring = fxEl("skring", "", c.x, c.y); ring.style.setProperty("--skc", J.color);
+    const R = 70 + 40 * t;
+    ring.animate([{ width: "10px", height: "10px", opacity: 0.9 }, { width: R * 2 + "px", height: R * 2 + "px", opacity: 0 }],
+      { duration: 620 + 120 * t, delay: k * 150, easing: "cubic-bezier(.2,.7,.3,1)" }).onfinish = () => ring.remove();
+  }
+  popFx(c.x, c.y, J, 6 + 3 * t, 50 + 22 * t, 0.7 + 0.15 * t);
+  if (t >= 3) {
+    const b = fxEl("skbeam", "", c.x, c.y + c.h * 0.5); b.style.setProperty("--skc", J.color);
+    b.animate([{ opacity: 0, transform: "translateX(-50%) scaleY(.2)" }, { opacity: 0.85, transform: "translateX(-50%) scaleY(1)", offset: 0.25 }, { opacity: 0, transform: "translateX(-50%) scaleY(1.05)" }],
+      { duration: 900, easing: "ease-out" }).onfinish = () => b.remove();
+  }
+  if (t >= 4) {
+    for (let i = 0; i < 10; i++) {
+      const sx = c.x + (Math.random() - 0.5) * 260, s = fxEl("skpart", J.parts[i % J.parts.length], sx, c.y - 150 - Math.random() * 60);
+      s.style.fontSize = "20px";
+      s.animate([{ transform: "translate(-50%,-50%)", opacity: 0 }, { opacity: 1, offset: 0.2 }, { transform: "translate(-50%,-50%) translateY(" + (150 + c.h * 0.4) + "px) rotate(" + (Math.random() * 360) + "deg)", opacity: 0 }],
+        { duration: 1000 + Math.random() * 400, delay: 150 + i * 60, easing: "ease-in", fill: "backwards" }).onfinish = () => s.remove();
+    }
+  }
+}
+/* Ctrl / Alt를 「혼자」 눌렀다 떼면 스킬 (Ctrl+휠 확대, Ctrl+C 같은 조합키와 안 겹치게) */
+const typingEl = (t) => !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
+let skillKey = null, tabNav = false; // tabNav: Tab 키로 버튼을 고르는 중인지 (그땐 스페이스가 버튼을 눌러요)
+const MOVE_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "]);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Control" || e.key === "Alt") { if (!e.repeat) skillKey = (!typingEl(e.target) && S.me && !S.mini) ? e.key : null; if (e.key === "Alt" && skillKey) e.preventDefault(); return; }
+  if (!MOVE_KEYS.has(e.key)) skillKey = null;
+}, true);
+document.addEventListener("keyup", (e) => {
+  if (e.key !== "Control" && e.key !== "Alt") return;
+  const k = skillKey; skillKey = null;
+  if (k === e.key) { e.preventDefault(); castJobFx(k === "Control" ? "shot" : "burst"); }
+}, true);
+window.addEventListener("wheel", (e) => { if (e.ctrlKey) skillKey = null; }, { passive: true, capture: true });
+window.addEventListener("pointerdown", () => { skillKey = null; tabNav = false; }, true);
+document.addEventListener("keydown", (e) => { if (e.key === "Tab") tabNav = true; }, true);
+window.addEventListener("blur", () => { skillKey = null; });
+
 /* ---------- 입력 ---------- */
 document.addEventListener("click", async (e) => {
   const pot = e.target.closest("[data-pot]"); if (pot) { if (S.say) exitWalk(true); if (S.card && S.card.type === "garden" && S.card.id === pot.dataset.pot) closeCard(); else openCard({ type: "garden", id: pot.dataset.pot }); return; }
@@ -1728,10 +1877,13 @@ document.addEventListener("click", async (e) => {
 });
 document.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && e.target.classList && (e.target.classList.contains("pal") || e.target.classList.contains("vhouse"))) { e.preventDefault(); e.target.click(); return; }
-  if ((e.key === " " || e.key === "ArrowUp") && (e.target === document.body || (e.target.classList && e.target.classList.contains("pal")))) { e.preventDefault(); if (!e.repeat) chargeJump(); return; }
+  const free = S.me && !S.mini && !typingEl(e.target);
+  if (free && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); if (!walkKeys.size && PAL[S.me]) PAL[S.me].style.transform = "none"; walkKeys.add(e.key); S.keyWalkAt = Date.now(); return; }
+  // 스페이스 = 점프. 키보드(Tab)로 고른 버튼 위에서는 원래대로 버튼을 눌러요
+  if (free && e.key === " " && !(tabNav && e.target.closest && e.target.closest("button, a, [role=button]"))) { e.preventDefault(); if (!e.repeat) chargeJump(); return; }
   if (e.key === "Escape") { if (S.card && S.me) closeCard(); else if (S.say) exitWalk(); }
 });
-document.addEventListener("keyup", (e) => { walkKeys.delete(e.key); if ((e.key === " " || e.key === "ArrowUp") && chargeAt) releaseJump(); });
+document.addEventListener("keyup", (e) => { walkKeys.delete(e.key); if (e.key === " " && chargeAt) releaseJump(); });
 /* 「⤴ 점프」 버튼도 길게 누르면 더 높이 */
 document.addEventListener("pointerdown", (e) => { if (e.button === 0 && e.target.closest && e.target.closest(".jumpb")) { e.preventDefault(); chargeJump(); } });
 document.addEventListener("pointerup", () => { if (chargeAt) releaseJump(); });
@@ -1813,7 +1965,7 @@ function startLive() {
       list.forEach((p) => { if (p.id !== S.me && POS[p.id] && p.f !== undefined) POS[p.id].f = (typeof p.f === "number") ? p.f : null; });
       paintAll();
     },
-    move: (p) => { if (p && p.jump) { if (p.id !== S.me && PAL[p.id]) doJump(p.id, true, p.p); return; } if (p && p.id !== S.me && POS[p.id]) { POS[p.id].f = (typeof p.f === "number") ? p.f : null; placeRow(); } },
+    move: (p) => { if (p && p.sk) { if (p.id !== S.me && PAL[p.id]) playJobFx(p.id, p.sk === "burst" ? "burst" : "shot", p.lv, p.d, true); return; } if (p && p.jump) { if (p.id !== S.me && PAL[p.id]) doJump(p.id, true, p.p); return; } if (p && p.id !== S.me && POS[p.id]) { POS[p.id].f = (typeof p.f === "number") ? p.f : null; placeRow(); } },
     chat: (m) => addChat(m),
     data: () => reload()
   });
