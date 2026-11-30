@@ -335,6 +335,7 @@ function paintSay() {
 function openSay() { enterWalk(); }
 function closeSay(keepFocus) { exitWalk(keepFocus); }
 function addChat(m) {
+  if (m && (m.kind === "join" || m.kind === "leave")) return;
   if (S.chat.some((c) => c.id === m.id)) return;
   S.chat.push(m); S.chat.sort(byTime); if (S.chat.length > 1000) S.chat = S.chat.slice(-1000);
   if (m.kind === "lunch") {
@@ -800,6 +801,9 @@ function eventText(x) {
   if (x.kind === "system" || !m) return x.text;
   return null; // 일반 채팅
 }
+/* 들어왔어요·나갔어요 기록은 남기지 않아요 (2026-11-30 사용자 요청). 예전 버전이 남긴 줄도 화면에서 숨겨요. */
+const PRESENCE_LOG = false;
+const noPresence = (list) => (list || []).filter((x) => x && x.kind !== "join" && x.kind !== "leave");
 let joinedAt = null, leaveSent = false;
 const byTime = (a, b) => new Date(a.created_at) - new Date(b.created_at) || ((typeof a.id === "number" && typeof b.id === "number") ? a.id - b.id : 0);
 /* 그 사람의 마지막 입장/퇴장 기록 */
@@ -814,7 +818,7 @@ async function lastPresence(member) {
    창이 갑자기 닫혀 퇴장 기록이 못 갔으면, 다음에 들어올 때 그 시각으로 퇴장을 채워 넣어요. */
 setInterval(() => { if (S.me && joinedAt) { try { localStorage.setItem("dg-lastseen", JSON.stringify({ me: S.me, t: Date.now(), since: joinedAt })); } catch (e) {} } }, 20000);
 async function logJoin() {
-  if (!S.me || joinedAt) return;
+  if (!PRESENCE_LOG || !S.me || joinedAt) return;
   joinedAt = Date.now(); leaveSent = false;
   try {
     const last = await lastPresence(S.me);
@@ -829,7 +833,7 @@ async function logJoin() {
 /* 안전장치 2: 동료가 마을에서 사라지면, 20초 뒤에도 안 돌아왔고 퇴장 기록이 없을 때 남아 있는 사람이 대신 적어요 */
 const leaveWatch = {};
 function watchLeave(id) {
-  if (store.mode !== "remote") return;
+  if (!PRESENCE_LOG || store.mode !== "remote") return;
   clearTimeout(leaveWatch[id]);
   const goneAt = Date.now();
   leaveWatch[id] = setTimeout(async () => {
@@ -845,7 +849,7 @@ function watchLeave(id) {
 }
 /* 창을 닫을 때: 페이지가 사라져도 끝까지 보내지도록 keepalive로 직접 보내요 */
 async function logLeave(wait) {
-  if (!S.me || !joinedAt || leaveSent) return;
+  if (!PRESENCE_LOG || !S.me || !joinedAt || leaveSent) return;
   leaveSent = true;
   const row = { member: S.me, text: durText(Date.now() - joinedAt) + " 머물렀어요", kind: "leave" };
   joinedAt = null;
@@ -1996,7 +2000,7 @@ document.addEventListener("click", async (e) => {
   else if (a === "decor") startDecor();
   else if (a === "cancelPick") { S.pickSkill = null; renderCard(); }
   else if (a === "openLog") { if (S.say) exitWalk(true); if (S.card === "log") closeCard(); else { S.focusLog = true; openCard("log"); } }
-  else if (a === "moreLog") { const nums = S.chat.map((x) => x.id).filter((x) => typeof x === "number"); const more = nums.length ? await store.chatBefore(Math.min(...nums)) : []; if (!more.length) S.chatEnd = true; more.forEach((x) => { if (!S.chat.some((y) => y.id === x.id)) S.chat.push(x); }); S.chat.sort(byTime); renderCard._k = ""; renderCard(); const lg = document.querySelector(".chatlog"); if (lg) lg.scrollTop = 0; }
+  else if (a === "moreLog") { const nums = S.chat.map((x) => x.id).filter((x) => typeof x === "number"); const more = nums.length ? await store.chatBefore(Math.min(...nums)) : []; if (!more.length) S.chatEnd = true; noPresence(more).forEach((x) => { if (!S.chat.some((y) => y.id === x.id)) S.chat.push(x); }); S.chat.sort(byTime); renderCard._k = ""; renderCard(); const lg = document.querySelector(".chatlog"); if (lg) lg.scrollTop = 0; }
   else if (a === "cancelDecor") { S.edit = null; renderCard(); }
   else if (a === "saveRoom") { const L = S.edit.layout; S.edit = null; S.rooms = Object.assign({}, S.rooms, { [S.me]: L }); renderCard(); try { await store.saveRoom(S.me, L); toast("방을 저장했어요. 동료들이 놀러 오면 볼 수 있어요!"); } catch (err) { toast("방을 저장하지 못했어요. setup.sql을 다시 실행했는지 확인해 주세요."); } }
   else if (a === "myroom") { if (!S.me) { openCard("who"); return; } toggleCard({ type: "room", id: S.me }); }
@@ -2137,7 +2141,7 @@ function startLive() {
   } else store = makeLocal();
   if (!S.me) renderCard();
   if (WEB) paintSky(true);
-  const chatP = store.loadChat().catch(() => []).then((c) => { S.chat = c; paintSkyChat(); return c; }); // 채팅 기록은 먼저 띄워요
+  const chatP = store.loadChat().catch(() => []).then((c) => { S.chat = noPresence(c); paintSkyChat(); return c; }); // 채팅 기록은 먼저 띄워요
   await reload();
   await chatP;
   S.chat.filter((m) => m.kind === "lunch" && byId(m.member) && Date.now() - new Date(m.created_at).getTime() < LUNCH_MS).forEach((m) => showLunch(m.member, m.text, m.created_at, new Date(m.created_at).getTime()));
