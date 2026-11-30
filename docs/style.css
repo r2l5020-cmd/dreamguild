@@ -507,3 +507,66 @@ html.program #skychat .sc-list{cursor:auto}
 @keyframes twinkle{50%{fill:#FFF4DC}}
 @media (max-width:700px){#village .vtree,#village .vsign span,#village .vlabel{display:none}}
 @media (prefers-reduced-motion:reduce){#village .vsky i,#village .tw0,#village .tw1{animation:none}#village .vsky .c0{transform:translateX(12vw)}#village .vsky .c1{transform:translateX(48vw)}#village .vsky .c2{transform:translateX(70vw)}#village .vsky .c3{transform:translateX(30vw)}}
+
+/* 상태 팻말 (캐릭터 머리 위) */
+.pal .pstat{display:none;max-width:150px;margin-bottom:2px;padding:1px 7px;border:1.5px solid var(--wood-d);border-radius:999px;background:#FFF8EA;color:var(--ink);font-size:11px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 0 rgba(59,42,30,.22)}
+.pal .pstat.on{display:block}
+.pal.me .pstat{cursor:pointer}
+.pal.me .pstat:hover{background:var(--gold)}
+.pal.sleep .pstat{opacity:.6}
+.chatbar .statb{border:2px solid #5A3A20;background:#FFE7A8;color:var(--wood-d);font-size:12px}
+.chatbar .statb:hover{background:var(--gold);color:var(--ink)}
+.card .pnow{margin:8px 0 0;font-size:13px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.stgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin:10px 0}
+.stbtn{display:flex;align-items:center;gap:6px;min-height:36px;padding:4px 10px;border:2px solid var(--wood-d);border-radius:10px;background:#FFF8EA;color:var(--ink);font-size:13px;text-align:left;cursor:pointer}
+.stbtn span{font-size:16px}
+.stbtn:hover,.stbtn.on{background:var(--gold)}
+/* 프로젝트 */
+.qbar{position:relative;display:block;flex:1;min-width:24px;height:7px;border-radius:4px;background:rgba(78,46,23,.18);box-shadow:inset 0 0 0 1px rgba(78,46,23,.45);overflow:hidden}
+.qbar b{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#8DBB5E,#5FA03A);transition:width .6s}
+.quest-card .qhead{display:flex;align-items:center;gap:10px;margin:6px 0 10px}
+.quest-card .qhead .qbar{height:10px}
+.quest-card .qhead b{font-family:var(--pixel);font-weight:400;font-size:13px;white-space:nowrap}
+.qsteps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.qsteps li{display:flex;align-items:center;gap:8px;padding:6px 10px;border:1.5px solid rgba(78,46,23,.25);border-radius:9px;background:#FFFDF6}
+.qsteps li label{display:flex;align-items:center;gap:8px;flex:1;cursor:pointer}
+.qsteps li input{position:absolute;opacity:0;width:0;height:0}
+.qsteps li .vck{flex:none;width:16px;height:16px;border:2px solid var(--wood-d);border-radius:4px;background:#fff}
+.qsteps li input:checked+.vck{background:#8DBB5E;box-shadow:inset 0 0 0 2px #fff}
+.qsteps li input:focus-visible+.vck{outline:2px solid var(--gold);outline-offset:2px}
+.qsteps li span{flex:1}
+.qsteps li.done span{color:var(--muted);text-decoration:line-through}
+.qsteps li time,.qsteps li em{font-size:11px;color:var(--muted);font-style:normal}
+.qsteps .qdot{flex:none!important;width:20px;height:20px;border-radius:50%;background:#EFE4CF;font-size:11px;display:grid;place-items:center;text-decoration:none!important}
+.qsteps li.done .qdot{background:#8DBB5E;color:#fff}
+.qform{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.qform label{display:flex;flex-direction:column;gap:4px;font-size:13px}
+.qform input,.qform textarea{padding:7px 10px;border:2px solid var(--wood-d);border-radius:8px;background:#FFF8EA;font:inherit;font-size:14px;resize:vertical;user-select:text;-webkit-user-select:text}
+.qlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.qlist button{display:flex;align-items:center;gap:8px;width:100%;padding:6px 10px;border:1.5px solid rgba(78,46,23,.3);border-radius:9px;background:#FFFDF6;font-size:13px;text-align:left;cursor:pointer}
+.qlist button span{flex:none;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qlist button b{font-weight:400;font-size:12px;color:var(--muted)}
+.qlist button:hover{background:#FFF1CC}
+.mini-q{padding:0 16px 14px}
+.mini-q h3{margin-top:4px}
+/* 집 위 판: 오늘 한 줄 · 프로젝트 막대 */
+#village .vlinef{display:flex}
+#village .vlinef .vlin{flex:1;min-width:0;height:24px;padding:0 6px;font-family:var(--pixel);font-size:12px;border:2px dashed rgba(63,122,30,.55);border-radius:6px;background:rgba(244,252,236,.7);color:var(--ink);user-select:text;-webkit-user-select:text}
+#village .vline{display:flex;gap:3px;align-items:baseline;padding:2px 6px;border-radius:6px;background:rgba(244,252,236,.75);color:#2F5A17;white-space:nowrap;overflow:hidden}
+#village .vline span{overflow:hidden;text-overflow:ellipsis}
+#village .vline.mine{cursor:pointer}
+#village .vline.mine:hover{background:rgba(255,236,170,.9)}
+#village .vquests{display:flex;flex-direction:column;gap:3px}
+#village .vquest{display:flex;align-items:center;gap:4px;width:100%;height:24px;padding:0 6px;border:2px solid var(--wood-d);border-radius:8px;background:rgba(255,248,234,.92);font-family:var(--pixel);font-size:11.5px;color:var(--ink);text-shadow:none;cursor:pointer;box-shadow:0 2px 0 rgba(59,42,30,.25)}
+#village .vquest .vqt{flex:0 1 auto;min-width:0;max-width:52%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#village .vquest b{font-weight:400;font-size:10.5px;color:var(--wood-d)}
+#village .vquest:hover{background:#FFF1CC}
+#village .vquest.fin{background:linear-gradient(#FFF6D8,#FDE7A8)}
+#village .vqadd{align-self:center;height:20px;padding:0 8px;border:1.5px dashed rgba(78,46,23,.5);border-radius:999px;background:rgba(255,255,255,.55);font-family:var(--pixel);font-size:10.5px;color:var(--wood-d);text-shadow:none;cursor:pointer}
+#village .vqadd:hover{background:var(--gold);color:var(--ink);border-style:solid}
+/* 응원 효과 */
+.kudosfx{position:fixed;z-index:60;width:0;height:0;pointer-events:none}
+.kudosfx span{position:absolute;left:-10px;top:0;font-size:20px;animation:kudosUp 1.5s ease-out forwards}
+.kudosfx span:nth-child(2){animation-delay:.12s;--dx:-34px}.kudosfx span:nth-child(3){animation-delay:.24s;--dx:30px}.kudosfx span:nth-child(4){animation-delay:.36s;--dx:-14px}.kudosfx span:nth-child(5){animation-delay:.48s;--dx:18px}
+@keyframes kudosUp{0%{opacity:0;transform:translate(0,0) scale(.5)}20%{opacity:1}100%{opacity:0;transform:translate(var(--dx,0px),-80px) scale(1.15)}}
+@media (prefers-reduced-motion:reduce){.kudosfx span{animation-duration:.01s}}
