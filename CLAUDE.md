@@ -39,7 +39,10 @@
 팀원 대부분이 몇 주짜리 단일 업무를 해서, 할 일 목록 말고도 들여다볼 이유를 만들었어요. 표를 새로 만들지 않고 모두 각자의 `dg_rooms.layout`에 저장해요(실시간 반영됨). 저장은 `saveMine(mut)` 한 곳으로(옷장·방 기록은 그대로 두고 내 layout만 고쳐요, 기록을 다 불러오기 전 `roomsReady`가 false면 저장 안 함).
 - 상태 팻말 `layout.status {icon,text,day}` — 캐릭터 머리 위 `.pstat`, 채팅창 「📌 상태」·내 팻말 클릭 → `statusHTML()`. 날짜가 지나면 안 보여요.
 - 프로젝트 `layout.quests [{id,title,stages:[{name,done,at}],doneAt}]` — 집 위 판의 진행 막대(`boardExtrasHTML`), 카드 `{type:"quest"}`, 단계 하나 +`QXP`(20). 완성 축하·채팅 알림. 프로그램의 접힌 판 버튼에 「🎬 N%」.
-- 출석·오늘 한 줄 `layout.days {날짜: 한 줄}` — 그날 처음 불러올 때 `markToday()`가 +`DAY_XP`(3), 한 줄을 쓰면 +`LINE_XP`(5). 내 집 위 `.vlinef` 칸, 쓴 줄을 누르면 고쳐요.
+- 프로젝트는 여러 개를 동시에 진행하고, 단계는 프로젝트마다 달라요(새로 만들 때 `QUEST_TPL` 보기 틀을 눌러 채우거나 직접 적기, 만든 뒤 카드에서 단계 더하기·✕ 지우기 `editStages`). 내 집 위 「🎬 + 프로젝트」는 늘 보이고, 판에는 4개까지.
+- 출석 `layout.days {날짜: ""}` — 그날 처음 불러올 때 `markToday()`가 +`DAY_XP`(3). 「오늘 한 줄」 칸은 사용자가 필요 없다고 해서 뺐어요(`LINE_XP` 계산만 남음).
+- 캐릭터에 마우스를 올렸을 때 「~하는 중」 대신 상태 팻말을 보여요(`statusLine`).
+- 점프는 누르고 있으면 웅크렸다(`.pal.charge`) 떼면 뛰어요. 힘 p(0~1, 0.1초 후부터 0.7초 동안 모임) → 높이 `--jh` 96~221px, 시간 `--jd`. 원격에도 p를 보내요.
 - 응원 `layout.kudos [{to,day,at}]` + dg_chat kind 'kudos'(text "받는id|고생했어요") — 받는 사람 +`KUDOS_XP`(3), 보낸 사람 +`KUDOS_SEND_XP`(1), 한 사람에게 하루 한 번. 동료 작은 카드·프로젝트 카드의 「👏」.
 - `xpOf` = 할 일 XP + `bonusXp()`. 레벨업 축하는 `levelCheck(id, before)` 한 곳.
 
