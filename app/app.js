@@ -173,7 +173,7 @@ function buildChatBar() {
   if (document.getElementById("chatbar")) return;
   const f = document.createElement("form");
   f.id = "chatbar"; f.className = "chatbar hit"; f.dataset.form = "bar"; f.autocomplete = "off";
-  f.innerHTML = '<button type="button" class="helpb" data-act="help" title="DREAM GUILD 사용법">❓ 도움말</button><button type="button" class="statb" data-act="status" title="지금 상태 팻말 걸기">📌 상태</button><span class="who" id="barWho"></span><label for="sayIn" class="sr">메시지</label><input id="sayIn" maxlength="200" autocomplete="off"><button type="submit" class="send">말하기</button><button type="button" class="jumpb" data-act="jump" title="점프 (스페이스, 길게 누르면 더 높이)">⤴ 점프</button><button type="button" class="log" data-act="openLog" title="채팅 기록 보기">💬 기록</button>';
+  f.innerHTML = '<button type="button" class="helpb" data-act="help" title="DREAM GUILD 사용법">❓ 도움말</button><button type="button" class="statb" data-act="status" title="지금 상태 팻말 걸기">📌 상태</button><span class="who" id="barWho"></span><label for="sayIn" class="sr">메시지</label><input id="sayIn" maxlength="200" autocomplete="off"><button type="submit" class="send">말하기</button><button type="button" class="jumpb" data-act="jump" title="점프 (스페이스, 누르고 있으면 더 높이)">⤴ 점프</button><button type="button" class="log" data-act="openLog" title="채팅 기록 보기">💬 기록</button>';
   const inp = f.querySelector("input");
   f.addEventListener("pointerdown", () => D.wantFocus(true));
   inp.addEventListener("focus", () => {
@@ -586,41 +586,60 @@ function sfx(kind, vol) {
   } catch (e) {}
 }
 
-/* ---------- 점프 (↑ 또는 스페이스, 채팅창 옆 ⤴ 버튼) ---------- */
-let lastJump = 0;
-/* p = 힘(0~1). 길게 누를수록 높고 오래 떠 있어요 */
-function doJump(id, remote, p) {
-  const el = PAL[id]; if (!el) return;
-  p = Math.max(0, Math.min(1, +p || 0));
-  const dur = Math.round(780 * (1 + 0.45 * p));
-  el.style.setProperty("--jh", Math.round(96 * (1 + 1.3 * p)) + "px"); el.style.setProperty("--jd", dur + "ms");
-  el.classList.remove("hop", "charge"); void el.offsetWidth; el.classList.add("hop");
-  clearTimeout(el._hop); el._hop = setTimeout(() => el.classList.remove("hop"), Math.round(dur * 0.83));
-  sfx("jump", (remote ? 0.4 : 1) * (1 + p * 0.3)); setTimeout(() => sfx("land", remote ? 0.35 : 0.8), Math.round(dur * 0.56));
-  const fx = document.createElement("span"); fx.className = "jumpfx" + (p > 0.6 ? " big" : ""); fx.setAttribute("aria-hidden", "true");
-  fx.innerHTML = '<i class="d1"></i><i class="d2"></i><i class="d3"></i><i class="d4"></i><b class="s1">✦</b><b class="s2">✧</b><b class="s3">✦</b>';
+/* ---------- 점프 (스페이스, 채팅창 옆 ⤴ 버튼) ----------
+   일반 게임 규칙: 누르는 순간 바로 뛰고, 계속 누르고 있으면 더 높이 올라가요(최대 0.3초까지).
+   공중에서는 다시 뛰지 않아요. 착지 직전(0.12초 안)에 누른 건 기억했다가 닿자마자 다시 뛰어요.
+   높이는 .av의 translate 속성으로 줘서, 걷기·스킬 애니메이션(transform)과 겹쳐도 끊기지 않아요.
+   동료 화면: 뛸 때 {jump, hold:1}, 손을 떼면 {jr} 방송 → 같은 계산으로 따라 그려요. */
+const JUMP_V0 = 620, JUMP_G = 2600, JUMP_HOLD_G = 0.3, JUMP_HOLD_MAX = 0.3, JUMP_BUFFER = 120;
+const AIR = {}; // id → {y, vy, t, held, holdMax, remote, peak}
+let lastJump = 0, jumpHeld = false, jumpBufferAt = 0, airRaf = 0, airLast = 0;
+function jumpDust(el, big) {
+  const fx = document.createElement("span"); fx.className = "jumpfx" + (big ? " big" : ""); fx.setAttribute("aria-hidden", "true");
+  fx.innerHTML = '<i class="d1"></i><i class="d2"></i><i class="d3"></i><i class="d4"></i>' + (big ? '<b class="s1">✦</b><b class="s2">✧</b><b class="s3">✦</b>' : "");
   el.appendChild(fx); setTimeout(() => fx.remove(), 900);
 }
-function jumpMe(p) {
-  if (!S.me) { openCard("who"); return; }
-  const now = Date.now(); if (now - lastJump < 500) return; lastJump = now;
-  p = Math.max(0, Math.min(1, +p || 0));
-  doJump(S.me, false, p); if (store) store.sendMove({ id: S.me, jump: now, p: Math.round(p * 100) / 100 });
+/* holdMs: null이면 "손 뗄 때까지(최대 0.3초)", 숫자면 그만큼만 (예전 버전 동료가 보낸 점프) */
+function doJump(id, remote, holdMs) {
+  const el = PAL[id]; if (!el || AIR[id]) return false;
+  AIR[id] = { y: 0, vy: JUMP_V0, t: 0, held: true, holdMax: holdMs == null ? JUMP_HOLD_MAX : Math.min(JUMP_HOLD_MAX, holdMs / 1000), remote, peak: 0 };
+  el.classList.add("air");
+  sfx("jump", remote ? 0.4 : 1); jumpDust(el, false);
+  if (!airRaf) { airLast = performance.now(); airRaf = requestAnimationFrame(airLoop); }
+  return true;
 }
-/* 누르고 있는 동안 웅크렸다가, 떼면 뛰어요 (최대 0.8초 모으면 가장 높이) */
-let chargeAt = 0, chargeTimer = 0;
-function chargeJump() {
-  if (!S.me) { openCard("who"); return; }
-  if (chargeAt) return;
-  chargeAt = Date.now(); const el = PAL[S.me]; if (el) el.classList.add("charge");
-  clearTimeout(chargeTimer); chargeTimer = setTimeout(releaseJump, 1500); // 너무 오래 누르면 저절로 뛰어요
+function airLoop(now) {
+  const dt = Math.min(0.04, (now - airLast) / 1000); airLast = now;
+  Object.keys(AIR).forEach((id) => {
+    const a = AIR[id], el = PAL[id], av = el && el.querySelector(".av");
+    if (!el) { delete AIR[id]; return; }
+    a.t += dt;
+    const boost = a.held && a.t < a.holdMax && a.vy > 0;
+    a.vy -= JUMP_G * (boost ? JUMP_HOLD_G : 1) * dt;
+    a.y += a.vy * dt; if (a.y > a.peak) a.peak = a.y;
+    if (a.y <= 0) { landJump(id, el, av, a); return; }
+    if (av) av.style.translate = "0 " + (-a.y).toFixed(1) + "px";
+  });
+  airRaf = Object.keys(AIR).length ? requestAnimationFrame(airLoop) : 0;
 }
+function landJump(id, el, av, a) {
+  delete AIR[id]; if (av) av.style.translate = ""; el.classList.remove("air");
+  el.classList.remove("landed"); void el.offsetWidth; el.classList.add("landed"); setTimeout(() => el.classList.remove("landed"), 220);
+  sfx("land", a.remote ? 0.35 : 0.8);
+  if (a.peak > 140) jumpDust(el, true);
+  if (id === S.me && jumpBufferAt && Date.now() - jumpBufferAt < JUMP_BUFFER) { jumpBufferAt = 0; jumpMe(); }
+}
+function jumpMe() {
+  if (!S.me) { openCard("who"); return; }
+  if (AIR[S.me]) { jumpBufferAt = Date.now(); return; } // 공중: 다시 안 뛰어요 (착지 직전이면 기억)
+  const now = Date.now(); lastJump = now;
+  if (doJump(S.me, false, null)) { AIR[S.me].held = jumpHeld; if (store) store.sendMove({ id: S.me, jump: now, hold: 1 }); }
+}
+/* 키·버튼을 누른 순간 → 바로 점프 / 뗀 순간 → 더 올라가기 멈춤 */
+function chargeJump() { if (jumpHeld) return; jumpHeld = true; jumpMe(); }
 function releaseJump() {
-  if (!chargeAt) return;
-  const p = Math.max(0, Math.min(1, (Date.now() - chargeAt - 100) / 700));
-  chargeAt = 0; clearTimeout(chargeTimer);
-  const el = PAL[S.me]; if (el) el.classList.remove("charge");
-  jumpMe(p);
+  if (!jumpHeld) return; jumpHeld = false;
+  const a = AIR[S.me]; if (a && a.held) { a.held = false; if (store) store.sendMove({ id: S.me, jr: Date.now() }); }
 }
 
 /* ---------- 집 위 할 일 판 (웹) ---------- */
@@ -1131,7 +1150,7 @@ function helpHTML() {
     sec("💬", "채팅 · 걷기 · 점프 · 스킬", [
       "맨 아래 채팅창에 쓰고 " + k("Enter") + "를 누르면 내 캐릭터 머리 위에 말풍선이 " + (BUBBLE_MS / 1000) + "초 동안 떠요. " + (WEB ? "하늘 시계 오른쪽 <b>채팅 기록</b>에 늘 남아 있어서 놓쳐도 괜찮아요. " : "") + "전체 기록은 「💬 기록」에서 봐요.",
       "누가 마을에 들어오고 나간 시간도 채팅 기록에 남아요.",
-      "마을을 한 번 누른 뒤 " + k("←") + " " + k("→") + "로 걷고, " + k("스페이스") + "로 점프해요. <b>길게 눌렀다 떼면</b> 더 높이 뛰어요. 「⤴ 점프」 버튼도 돼요.",
+      "마을을 한 번 누른 뒤 " + k("←") + " " + k("→") + "로 걷고, " + k("스페이스") + "로 점프해요. 누르는 순간 바로 뛰고, <b>계속 누르고 있으면</b> 더 높이 올라가요. 공중에서는 다시 뛰지 않아요. 「⤴ 점프」 버튼도 돼요.",
       "채팅은 <b>채팅창을 눌러야</b> 써져요. 채팅창이 비어 있을 땐 그 안에서도 " + k("←") + " " + k("→") + "로 걸을 수 있어요. " + k("Esc") + "나 마을을 누르면 채팅창에서 나와요.",
       "<b>직업 스킬</b>: " + k("Ctrl") + "을 눌렀다 떼면 바라보는 쪽으로 날리고(🚀 ⚽ 🎵 🎨 ✈️ ✨), " + k("Alt") + "는 내 둘레로 펼쳐요. 걸으면서도 돼요. <b>Lv.5 · 10 · 15</b>마다 더 많이·크게·화려해져요. 보기만 하는 효과라 XP·HP·MP는 그대로예요.",
       "내 점프와 걷기는 동료들 화면에도 그대로 보여요.",
@@ -1883,11 +1902,11 @@ document.addEventListener("keydown", (e) => {
   if (free && e.key === " " && !(tabNav && e.target.closest && e.target.closest("button, a, [role=button]"))) { e.preventDefault(); if (!e.repeat) chargeJump(); return; }
   if (e.key === "Escape") { if (S.card && S.me) closeCard(); else if (S.say) exitWalk(); }
 });
-document.addEventListener("keyup", (e) => { walkKeys.delete(e.key); if (e.key === " " && chargeAt) releaseJump(); });
+document.addEventListener("keyup", (e) => { walkKeys.delete(e.key); if (e.key === " ") releaseJump(); });
 /* 「⤴ 점프」 버튼도 길게 누르면 더 높이 */
 document.addEventListener("pointerdown", (e) => { if (e.button === 0 && e.target.closest && e.target.closest(".jumpb")) { e.preventDefault(); chargeJump(); } });
-document.addEventListener("pointerup", () => { if (chargeAt) releaseJump(); });
-window.addEventListener("blur", () => { if (chargeAt) releaseJump(); });
+document.addEventListener("pointerup", () => releaseJump());
+window.addEventListener("blur", () => releaseJump());
 document.addEventListener("change", (e) => {
   const qs = e.target.dataset && e.target.dataset.qstep;
   if (qs) { const [qid, i] = qs.split("|"); toggleStep(qid, +i, e.target.checked, e.target); return; }
@@ -1965,7 +1984,7 @@ function startLive() {
       list.forEach((p) => { if (p.id !== S.me && POS[p.id] && p.f !== undefined) POS[p.id].f = (typeof p.f === "number") ? p.f : null; });
       paintAll();
     },
-    move: (p) => { if (p && p.sk) { if (p.id !== S.me && PAL[p.id]) playJobFx(p.id, p.sk === "burst" ? "burst" : "shot", p.lv, p.d, true); return; } if (p && p.jump) { if (p.id !== S.me && PAL[p.id]) doJump(p.id, true, p.p); return; } if (p && p.id !== S.me && POS[p.id]) { POS[p.id].f = (typeof p.f === "number") ? p.f : null; placeRow(); } },
+    move: (p) => { if (p && p.sk) { if (p.id !== S.me && PAL[p.id]) playJobFx(p.id, p.sk === "burst" ? "burst" : "shot", p.lv, p.d, true); return; } if (p && p.jr) { if (p.id !== S.me && AIR[p.id]) AIR[p.id].held = false; return; } if (p && p.jump) { if (p.id !== S.me && PAL[p.id]) doJump(p.id, true, p.hold ? null : (+p.p || 0) * 300); return; } if (p && p.id !== S.me && POS[p.id]) { POS[p.id].f = (typeof p.f === "number") ? p.f : null; placeRow(); } },
     chat: (m) => addChat(m),
     data: () => reload()
   });

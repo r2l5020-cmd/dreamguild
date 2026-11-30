@@ -330,8 +330,9 @@ html.web .ground{left:0!important;width:100%!important;border-radius:0}
 @keyframes xpUp{0%{transform:translateY(4px) scale(.7);opacity:0}20%{transform:translateY(-4px) scale(1.15);opacity:1}100%{transform:translateY(-30px);opacity:0}}
 
 /* 점프 */
-.pal.hop .av{animation:hop var(--jd,.78s) linear}
-.pal.charge .av{animation:none;transform:scale(1.12,.82);transition:transform .8s cubic-bezier(.2,.7,.3,1)}
+.pal.air .av{animation:none;transform:scale(.95,1.06)}
+.pal.landed .av{animation:jland .2s ease-out}
+@keyframes jland{0%{transform:scale(1.14,.84)}100%{transform:scale(1,1)}}
 .jumpfx.big b{font-size:18px}
 @keyframes hop{0%{transform:scale(1.1,.86);animation-timing-function:ease-out}12%{transform:translateY(-10px) scale(.92,1.1);animation-timing-function:cubic-bezier(.2,.7,.4,1)}48%{transform:translateY(calc(-1 * var(--jh,96px))) scale(1,1);animation-timing-function:cubic-bezier(.6,0,.8,.4)}82%{transform:translateY(-4px) scale(.96,1.05);animation-timing-function:ease-out}90%{transform:translateY(0) scale(1.12,.86)}100%{transform:scale(1,1)}}
 .jumpfx{position:absolute;left:50%;bottom:0;width:0;height:0;pointer-events:none;z-index:4}
@@ -349,7 +350,7 @@ html.web .ground{left:0!important;width:100%!important;border-radius:0}
 .help ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:5px;font-size:13px;line-height:1.5}
 .help kbd{display:inline-block;min-width:20px;padding:0 5px;font-family:var(--body);font-size:11px;line-height:18px;text-align:center;background:#fff;border:1.5px solid var(--line);border-bottom-width:3px;border-radius:5px;color:var(--ink)}
 .chatbar .jumpb{border:2px solid #5A3A20;background:#BFE3A3;color:var(--ink);font-size:12px}
-@media (prefers-reduced-motion:reduce){.pal.hop .av,.jumpfx i,.jumpfx b,.checkfx i{animation-duration:.01s}}
+@media (prefers-reduced-motion:reduce){.pal.landed .av,.jumpfx i,.jumpfx b,.checkfx i{animation-duration:.01s}}
 
 /* 하늘 위 시계 · 날씨 · 퇴근 */
 #sky{position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 22px 12px;min-width:240px;text-align:center;color:#24425E;background:rgba(255,255,255,.28);border:2px solid rgba(255,255,255,.55);border-radius:18px;box-shadow:0 4px 18px rgba(40,70,110,.12);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);pointer-events:none;text-shadow:0 1px 0 rgba(255,255,255,.7)}
