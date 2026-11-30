@@ -330,8 +330,10 @@ html.web .ground{left:0!important;width:100%!important;border-radius:0}
 @keyframes xpUp{0%{transform:translateY(4px) scale(.7);opacity:0}20%{transform:translateY(-4px) scale(1.15);opacity:1}100%{transform:translateY(-30px);opacity:0}}
 
 /* 점프 */
-.pal.hop .av{animation:hop .78s linear}
-@keyframes hop{0%{transform:scale(1.1,.86);animation-timing-function:ease-out}12%{transform:translateY(-10px) scale(.92,1.1);animation-timing-function:cubic-bezier(.2,.7,.4,1)}48%{transform:translateY(-96px) scale(1,1);animation-timing-function:cubic-bezier(.6,0,.8,.4)}82%{transform:translateY(-4px) scale(.96,1.05);animation-timing-function:ease-out}90%{transform:translateY(0) scale(1.12,.86)}100%{transform:scale(1,1)}}
+.pal.hop .av{animation:hop var(--jd,.78s) linear}
+.pal.charge .av{animation:none;transform:scale(1.12,.82);transition:transform .8s cubic-bezier(.2,.7,.3,1)}
+.jumpfx.big b{font-size:18px}
+@keyframes hop{0%{transform:scale(1.1,.86);animation-timing-function:ease-out}12%{transform:translateY(-10px) scale(.92,1.1);animation-timing-function:cubic-bezier(.2,.7,.4,1)}48%{transform:translateY(calc(-1 * var(--jh,96px))) scale(1,1);animation-timing-function:cubic-bezier(.6,0,.8,.4)}82%{transform:translateY(-4px) scale(.96,1.05);animation-timing-function:ease-out}90%{transform:translateY(0) scale(1.12,.86)}100%{transform:scale(1,1)}}
 .jumpfx{position:absolute;left:50%;bottom:0;width:0;height:0;pointer-events:none;z-index:4}
 .jumpfx i{position:absolute;bottom:0;width:9px;height:9px;border-radius:50%;background:rgba(255,248,234,.95);box-shadow:0 0 0 1.5px rgba(120,90,60,.35);animation:dust .55s ease-out forwards}
 .jumpfx .d1{--dx:-26px}.jumpfx .d2{--dx:-12px;animation-delay:.03s}.jumpfx .d3{--dx:12px;animation-delay:.03s}.jumpfx .d4{--dx:26px}
@@ -570,3 +572,9 @@ html.program #skychat .sc-list{cursor:auto}
 .kudosfx span:nth-child(2){animation-delay:.12s;--dx:-34px}.kudosfx span:nth-child(3){animation-delay:.24s;--dx:30px}.kudosfx span:nth-child(4){animation-delay:.36s;--dx:-14px}.kudosfx span:nth-child(5){animation-delay:.48s;--dx:18px}
 @keyframes kudosUp{0%{opacity:0;transform:translate(0,0) scale(.5)}20%{opacity:1}100%{opacity:0;transform:translate(var(--dx,0px),-80px) scale(1.15)}}
 @media (prefers-reduced-motion:reduce){.kudosfx span{animation-duration:.01s}}
+
+.qtpl{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.qsteps .qsdel{flex:none;width:22px;height:22px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--muted);cursor:pointer;opacity:.5}
+.qsteps li:hover .qsdel,.qsteps .qsdel:focus-visible{opacity:1}
+.qsteps .qsdel:hover{background:#F6D5CC;color:#B8452F}
+.quest-card .qadd{margin-top:8px}

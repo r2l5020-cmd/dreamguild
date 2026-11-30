@@ -185,7 +185,7 @@ function buildChatBar() {
   inp.addEventListener("keydown", (e) => {
     if (e.key === "Escape") { e.preventDefault(); exitWalk(); return; }
     if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !inp.value) { e.preventDefault(); walkKeys.add(e.key); }
-    if (e.key === "ArrowUp" && !inp.value && !e.repeat) { e.preventDefault(); jumpMe(); }
+    if (e.key === "ArrowUp" && !inp.value) { e.preventDefault(); if (!e.repeat) chargeJump(); }
   });
   inp.addEventListener("keyup", (e) => walkKeys.delete(e.key));
   document.body.appendChild(f);
@@ -243,11 +243,7 @@ function paintPal(id) {
   paintBubble(id);
   paintSay();
 }
-function statusLine(id) {
-  const wt = weekTasks(id, thisWeek()), open = wt.find((t) => !t.done);
-  if (!wt.length) return "이번 주 할 일을 아직 안 적었어요";
-  return open ? open.title + " 하는 중…" : "이번 주 할 일 끝!";
-}
+function statusLine(id) { const s = statusOf(id); return s ? s.icon + " " + s.text : ""; }
 function paintBubble(id) {
   const el = PAL[id]; if (!el) return;
   const b = S.bubbles[id], m = byId(id);
@@ -586,19 +582,39 @@ function sfx(kind, vol) {
 
 /* ---------- 점프 (↑ 또는 스페이스, 채팅창 옆 ⤴ 버튼) ---------- */
 let lastJump = 0;
-function doJump(id, remote) {
+/* p = 힘(0~1). 길게 누를수록 높고 오래 떠 있어요 */
+function doJump(id, remote, p) {
   const el = PAL[id]; if (!el) return;
-  el.classList.remove("hop"); void el.offsetWidth; el.classList.add("hop");
-  clearTimeout(el._hop); el._hop = setTimeout(() => el.classList.remove("hop"), 650);
-  sfx("jump", remote ? 0.4 : 1); setTimeout(() => sfx("land", remote ? 0.35 : 0.8), 440);
-  const fx = document.createElement("span"); fx.className = "jumpfx"; fx.setAttribute("aria-hidden", "true");
+  p = Math.max(0, Math.min(1, +p || 0));
+  const dur = Math.round(780 * (1 + 0.45 * p));
+  el.style.setProperty("--jh", Math.round(96 * (1 + 1.3 * p)) + "px"); el.style.setProperty("--jd", dur + "ms");
+  el.classList.remove("hop", "charge"); void el.offsetWidth; el.classList.add("hop");
+  clearTimeout(el._hop); el._hop = setTimeout(() => el.classList.remove("hop"), Math.round(dur * 0.83));
+  sfx("jump", (remote ? 0.4 : 1) * (1 + p * 0.3)); setTimeout(() => sfx("land", remote ? 0.35 : 0.8), Math.round(dur * 0.56));
+  const fx = document.createElement("span"); fx.className = "jumpfx" + (p > 0.6 ? " big" : ""); fx.setAttribute("aria-hidden", "true");
   fx.innerHTML = '<i class="d1"></i><i class="d2"></i><i class="d3"></i><i class="d4"></i><b class="s1">✦</b><b class="s2">✧</b><b class="s3">✦</b>';
   el.appendChild(fx); setTimeout(() => fx.remove(), 900);
 }
-function jumpMe() {
+function jumpMe(p) {
   if (!S.me) { openCard("who"); return; }
   const now = Date.now(); if (now - lastJump < 500) return; lastJump = now;
-  doJump(S.me); if (store) store.sendMove({ id: S.me, jump: now });
+  p = Math.max(0, Math.min(1, +p || 0));
+  doJump(S.me, false, p); if (store) store.sendMove({ id: S.me, jump: now, p: Math.round(p * 100) / 100 });
+}
+/* 누르고 있는 동안 웅크렸다가, 떼면 뛰어요 (최대 0.8초 모으면 가장 높이) */
+let chargeAt = 0, chargeTimer = 0;
+function chargeJump() {
+  if (!S.me) { openCard("who"); return; }
+  if (chargeAt) return;
+  chargeAt = Date.now(); const el = PAL[S.me]; if (el) el.classList.add("charge");
+  clearTimeout(chargeTimer); chargeTimer = setTimeout(releaseJump, 1500); // 너무 오래 누르면 저절로 뛰어요
+}
+function releaseJump() {
+  if (!chargeAt) return;
+  const p = Math.max(0, Math.min(1, (Date.now() - chargeAt - 100) / 700));
+  chargeAt = 0; clearTimeout(chargeTimer);
+  const el = PAL[S.me]; if (el) el.classList.remove("charge");
+  jumpMe(p);
 }
 
 /* ---------- 집 위 할 일 판 (웹) ---------- */
@@ -624,7 +640,7 @@ function paintBoards() {
     }
     if (!mine && form) form.remove();
     // 오늘 한 줄 칸 (아직 안 썼거나 고치는 중일 때만)
-    let lf = box.querySelector(".vlinef"), wantLine = mine && (!lineOf(m.id) || S.editLine);
+    let lf = box.querySelector(".vlinef"), wantLine = false; // 오늘 한 줄 칸은 뺐어요
     if (wantLine && !lf) {
       lf = document.createElement("form"); lf.className = "vlinef"; lf.dataset.form = "vline"; lf.autocomplete = "off";
       lf.innerHTML = '<input class="vlin" maxlength="60" placeholder="📓 오늘 한 줄 (Enter · +' + LINE_XP + ' XP)" aria-label="오늘 한 줄">';
@@ -638,7 +654,7 @@ function paintBoards() {
     // 윈도우 프로그램에서는 동료의 할 일을 접어 두고, 「📋 할 일」을 눌러야 펼쳐져요 (화면을 덜 가리게)
     if (PROGRAM && !mine && !S.openBoards.has(m.id)) {
       const nOpen = items.filter((t) => !t.done).length;
-      const aq = activeQuests(m.id).filter((q) => !questFinished(q)), qtxt = aq.length ? " · 🎬 " + questPct(aq[0]) + "%" : "", has = items.length || nDone || aq.length || lineOf(m.id);
+      const aq = activeQuests(m.id).filter((q) => !questFinished(q)), qtxt = aq.length ? " · 🎬 " + (aq.length > 1 ? aq.length + "개" : questPct(aq[0]) + "%") : "", has = items.length || nDone || aq.length;
       const peek = has ? '<button type="button" class="vpeek" data-peek="' + m.id + '" title="' + esc(m.name) + ' 님의 할 일 펼치기">📋 할 일 ' + nOpen + qtxt + "</button>" : "";
       if (list._sig !== peek) { list._sig = peek; list.innerHTML = peek; }
       return;
@@ -1107,7 +1123,7 @@ function helpHTML() {
     sec("💬", "채팅 · 걷기 · 점프", [
       "맨 아래 채팅창에 쓰고 " + k("Enter") + "를 누르면 내 캐릭터 머리 위에 말풍선이 " + (BUBBLE_MS / 1000) + "초 동안 떠요. " + (WEB ? "하늘 시계 오른쪽 <b>채팅 기록</b>에 늘 남아 있어서 놓쳐도 괜찮아요. " : "") + "전체 기록은 「💬 기록」에서 봐요.",
       "누가 마을에 들어오고 나간 시간도 채팅 기록에 남아요.",
-      "채팅창이 비어 있을 때 " + k("←") + " " + k("→") + "로 걷고, " + k("↑") + "로 점프해요. 채팅창 밖에서는 " + k("스페이스") + ", 또는 「⤴ 점프」 버튼도 돼요.",
+      "채팅창이 비어 있을 때 " + k("←") + " " + k("→") + "로 걷고, " + k("↑") + "로 점프해요. <b>길게 눌렀다 떼면</b> 더 높이 뛰어요. 채팅창 밖에서는 " + k("스페이스") + ", 또는 「⤴ 점프」 버튼도 돼요.",
       "내 점프와 걷기는 동료들 화면에도 그대로 보여요.",
     ]) +
     sec("✉", "쪽지", [
@@ -1124,10 +1140,9 @@ function helpHTML() {
       "맨 위 <b>⭐ 직업 전용 옷</b>은 나만 살 수 있어요. 🔒 표시가 붙은 옷은 그 레벨이 되면 열려요.",
       "산 옷은 내 카드의 <b>옷장</b>이나 옷가게에서 눌러 입고 벗어요. 동료들 화면에도 입은 모습이 보여요.",
     ]) +
-    sec("🎬", "긴 프로젝트 · 상태 팻말 · 오늘 한 줄 · 응원", [
-      "몇 주씩 걸리는 일은 <b>프로젝트</b>로 만들어요. " + (WEB ? "내 집 위 「🎬 + 긴 프로젝트」나 " : "") + "내 카드의 「+ 새 프로젝트」에서 이름과 단계(기획·촬영·편집…)를 적어요. 단계를 하나 끝낼 때마다 +" + QXP + " XP, 진행 막대가 " + (WEB ? "집 위에" : "카드에") + " 보여요.",
+    sec("🎬", "긴 프로젝트 · 상태 팻말 · 응원", [
+      "몇 주씩 걸리는 일은 <b>프로젝트</b>로 만들어요. " + (WEB ? "내 집 위 「🎬 + 프로젝트」나 " : "") + "내 카드의 「+ 새 프로젝트」에서 이름과 단계를 적어요. 프로젝트마다 단계를 다르게 정할 수 있고(보기 틀을 눌러 시작해도 돼요), 여러 개를 동시에 진행해도 돼요. 만든 뒤에도 단계를 더하거나 지울 수 있어요. 단계를 하나 끝낼 때마다 +" + QXP + " XP, 진행 막대가 " + (WEB ? "집 위에" : "카드에") + " 보여요.",
       "채팅창 왼쪽 「📌 상태」로 <b>지금 뭐 하는지</b>(촬영 중·편집 중·외근 중…)를 걸어요. 내 캐릭터 머리 위에 팻말이 뜨고, 다음 날이면 저절로 내려가요. 내 팻말을 눌러도 바꿀 수 있어요.",
-      (WEB ? "내 집 위 「📓 오늘 한 줄」에 오늘 한 일을 한 줄로 남기면 +" + LINE_XP + " XP예요. 동료들도 집 위에서 볼 수 있어요. 눌러서 고칠 수 있어요." : "오늘 한 줄은 웹 버전에서 집 위에 남겨요."),
       "그날 처음 들어오면 <b>출석</b> +" + DAY_XP + " XP. 동료 카드의 「👏 고생했어요」를 누르면 그 동료 +" + KUDOS_XP + " XP, 나도 +" + KUDOS_SEND_XP + " XP예요(한 사람에게 하루 한 번).",
     ]) +
     (PROGRAM ? sec("🖥", "윈도우 프로그램", [
@@ -1220,7 +1235,7 @@ function renderCard() {
       '<div class="statbar"><span>💧 MP</span><i class="mpbar"><b style="width:' + Math.round(st.mp / st.mpMax * 100) + '%"></b></i><span class="num">' + st.mp + " / " + st.mpMax + "</span></div>" +
       (statusOf(m.id) ? '<p class="pnow">' + esc(statusOf(m.id).icon + " " + statusOf(m.id).text) + "</p>" : "") +
       (S.me ? '<div class="pbtns"><button class="ghost sm" data-compose="' + m.id + '">✉ 쪽지 보내기</button><button class="ghost sm" data-kudos="' + m.id + '"' + (kudosToday(m.id) ? " disabled" : "") + ">" + (kudosToday(m.id) ? "👏 오늘 응원했어요" : "👏 고생했어요") + "</button></div>" : "") +
-      "</div></div>" + (questsOf(m.id).length || lineOf(m.id) ? '<div class="mini-q">' + questPanel(m.id, false) + "</div>" : "") + "</div>";
+      "</div></div>" + (questsOf(m.id).length ? '<div class="mini-q">' + questPanel(m.id, false) + "</div>" : "") + "</div>";
   } else if (c && c.type === "done") {
     html = doneHTML(c.id);
   } else if (c && c.type === "person") {
@@ -1300,7 +1315,8 @@ async function toggleTask(id, done) {
 /* ---------- 상태 팻말 · 프로젝트(퀘스트) · 오늘 한 줄 · 출석 · 칭찬 ----------
    모두 각자의 dg_rooms.layout 안에 저장해요(표를 새로 만들지 않아요): status{icon,text,day}, quests[], days{날짜:한 줄}, kudos[{to,day,at}] */
 const STATUS_PRESETS = [["🎬", "촬영 중"], ["✂", "편집 중"], ["📝", "기획 중"], ["💬", "회의 중"], ["🎧", "집중 중 · 말 걸지 말아요"], ["🏃", "외근 중"], ["🍚", "점심 먹는 중"], ["☕", "잠깐 쉬는 중"]];
-const QUEST_STAGES = ["기획", "촬영", "1차 편집", "피드백 반영", "완성"];
+/* 새 프로젝트의 보기 틀 (눌러서 채운 뒤 마음대로 고쳐요) */
+const QUEST_TPL = [["🎬 영상", ["기획", "촬영", "편집", "피드백 반영", "완성"]], ["🎪 행사·캠프", ["기획", "섭외·준비", "홍보", "당일 진행", "정리·결과 보고"]], ["🎨 디자인", ["자료 조사", "시안", "피드백", "최종 작업", "전달"]], ["📄 문서·기획안", ["자료 모으기", "초안", "검토", "최종본"]], ["⚡ 짧은 일", ["시작", "마무리"]]];
 const layoutData = (id) => (S.rooms && S.rooms[id]) || {};
 function statusOf(id) { const s = layoutData(id).status; return s && s.day === todayStr() && s.text ? s : null; }
 function questsOf(id) { const q = layoutData(id).quests; return Array.isArray(q) ? q : []; }
@@ -1382,7 +1398,8 @@ function questHTML(c) {
     return '<div class="card hit quest-card" role="dialog" aria-label="새 프로젝트"><button class="x" data-act="close" aria-label="닫기">✕</button>' +
       '<p class="big">🎬 새 프로젝트</p><p class="muted">몇 주씩 걸리는 긴 일을 단계로 나눠요. 단계를 하나 끝낼 때마다 +' + QXP + ' XP, 진행 막대가 내 집 위에 보여요.</p>' +
       '<form data-form="quest" class="qform"><label>프로젝트 이름<input type="text" id="qTitle" maxlength="40" placeholder="예: 겨울 캠프 홍보영상"></label>' +
-      '<label>단계 <small class="muted">(한 줄에 하나씩, 최대 10단계)</small><textarea id="qStages" rows="6" maxlength="400">' + QUEST_STAGES.join("\n") + "</textarea></label>" +
+      '<div class="qtpl"><span class="muted">보기 틀:</span>' + QUEST_TPL.map((t, i) => '<button type="button" class="ghost sm" data-qtpl="' + i + '">' + t[0] + "</button>").join("") + "</div>" +
+      '<label>단계 <small class="muted">(한 줄에 하나씩, 최대 12단계 · 나중에 더하거나 지울 수 있어요)</small><textarea id="qStages" rows="6" maxlength="500" placeholder="예:&#10;대본 쓰기&#10;인터뷰 촬영&#10;편집&#10;최종 검토"></textarea></label>' +
       '<button class="primary" type="submit">만들기</button></form></div>';
   }
   const q = questCardOf(c.id, c.q);
@@ -1393,7 +1410,9 @@ function questHTML(c) {
     '<div class="qhead">' + questBar(q) + "<b>" + questDone(q) + " / " + q.stages.length + " · " + questPct(q) + "%</b></div>" +
     '<ol class="qsteps">' + q.stages.map((s, i) => '<li class="' + (s.done ? "done" : "") + '">' +
       (mine ? '<label><input type="checkbox" data-qstep="' + esc(q.id) + "|" + i + '"' + (s.done ? " checked" : "") + '><i class="vck" aria-hidden="true"></i><span>' + esc(s.name) + "</span></label>" : '<span class="qdot">' + (s.done ? "✓" : i + 1) + "</span><span>" + esc(s.name) + "</span>") +
-      (s.done && s.at ? "<time>" + fmtShort(s.at) + "</time>" : "<em>+" + QXP + "</em>") + "</li>").join("") + "</ol>" +
+      (s.done && s.at ? "<time>" + fmtShort(s.at) + "</time>" : "<em>+" + QXP + "</em>") +
+      (mine ? '<button type="button" class="qsdel" data-qsdel="' + esc(q.id) + "|" + i + '" aria-label="' + esc(s.name) + ' 단계 지우기" title="단계 지우기">✕</button>' : "") + "</li>").join("") + "</ol>" +
+    (mine && q.stages.length < 12 ? '<form class="add qadd" data-form="qstage" data-q="' + esc(q.id) + '"><label class="sr" for="qStageIn">단계 더하기</label><input type="text" id="qStageIn" maxlength="30" placeholder="+ 단계 더하기 (Enter)"><button class="ghost" type="submit">더하기</button></form>' : "") +
     (mine ? '<div class="pbtns"><button type="button" class="ghost sm" data-qdel="' + esc(q.id) + '">' + (S.qdel === q.id ? "정말 지울까요? 한 번 더 누르면 지워져요" : "프로젝트 지우기") + "</button></div>"
           : (S.me ? '<div class="pbtns"><button type="button" class="ghost sm" data-kudos="' + m.id + '"' + (kudosToday(m.id) ? " disabled" : "") + ">" + (kudosToday(m.id) ? "👏 오늘 응원했어요" : "👏 고생했어요 보내기") + "</button></div>" : "")) +
     "</div>";
@@ -1403,12 +1422,11 @@ function questPanel(id, mine) {
   return '<h3>프로젝트' + (mine ? ' <button class="ghost sm" data-qnew="1">+ 새 프로젝트</button>' : "") + "</h3>" +
     (act.length ? '<ul class="qlist">' + act.map((q) => '<li><button type="button" data-quest="' + id + "|" + esc(q.id) + '">🎬 <span>' + esc(q.title) + "</span>" + questBar(q) + "<b>" + questPct(q) + "%</b></button></li>").join("") + "</ul>"
       : '<p class="muted" style="margin:0">' + (mine ? "몇 주씩 걸리는 긴 일이 있으면 프로젝트로 만들어 단계별로 체크해 보세요." : "진행 중인 프로젝트가 없어요.") + "</p>") +
-    (done.length ? '<p class="muted" style="margin:6px 0 0">완성한 프로젝트: ' + done.slice(-6).map((q) => '<button type="button" class="ghost sm" data-quest="' + id + "|" + esc(q.id) + '">🎉 ' + esc(q.title) + "</button>").join(" ") + "</p>" : "") +
-    (lineOf(id) ? '<p class="muted" style="margin:8px 0 0">📓 오늘 한 줄: ' + esc(lineOf(id)) + "</p>" : "");
+    (done.length ? '<p class="muted" style="margin:6px 0 0">완성한 프로젝트: ' + done.slice(-6).map((q) => '<button type="button" class="ghost sm" data-quest="' + id + "|" + esc(q.id) + '">🎉 ' + esc(q.title) + "</button>").join(" ") + "</p>" : "");
 }
 async function createQuest(title, stagesText) {
   title = String(title || "").trim().slice(0, 40);
-  const stages = String(stagesText || "").split(/\n+/).map((x) => x.trim().slice(0, 30)).filter(Boolean).slice(0, 10);
+  const stages = String(stagesText || "").split(/\n+/).map((x) => x.trim().slice(0, 30)).filter(Boolean).slice(0, 12);
   if (!title) { toast("프로젝트 이름을 적어 주세요."); return; }
   if (!stages.length) { toast("단계를 한 줄에 하나씩 적어 주세요."); return; }
   const id = "q" + Date.now().toString(36);
@@ -1430,6 +1448,9 @@ async function toggleStep(qid, idx, done, el) {
   if (questFinished(nq)) { announce("🎉 " + me.name + " 님의 프로젝트 「" + nq.title + "」 완성! 모두 박수 👏"); toast("🎉 「" + nq.title + "」 완성!", true); }
   else announce("🎬 " + me.name + " 님의 「" + nq.title + "」 — " + nq.stages[idx].name + " 단계 끝! (" + questDone(nq) + "/" + nq.stages.length + ") +" + QXP + " XP");
   hopPal(S.me); levelCheck(S.me, before);
+}
+async function editStages(qid, fn) {
+  await saveMine((L) => { const x = (L.quests || []).find((y) => y.id === qid); if (!x) return; fn(x); x.doneAt = questFinished(x) ? (x.doneAt || new Date().toISOString()) : null; });
 }
 async function deleteQuest(qid) {
   if (S.qdel !== qid) { S.qdel = qid; renderCard(); return; }
@@ -1470,10 +1491,9 @@ function kudosFx(id) {
 
 /* 집 위 판에 들어가는 것: 오늘 한 줄 · 프로젝트 막대 */
 function boardExtrasHTML(id, mine) {
-  const line = lineOf(id), qs = activeQuests(id);
-  return (line && !(mine && S.editLine) ? '<div class="vline' + (mine ? " mine" : "") + '"' + (mine ? ' data-editline="1" title="눌러서 고치기"' : "") + ">📓 <span>" + esc(line) + "</span></div>" : "") +
-    (qs.length ? '<div class="vquests">' + qs.slice(0, 3).map((q) => '<button type="button" class="vquest' + (questFinished(q) ? " fin" : "") + '" data-quest="' + id + "|" + esc(q.id) + '" title="' + esc(q.title) + " · " + questDone(q) + "/" + q.stages.length + '단계">' + (questFinished(q) ? "🎉" : "🎬") + ' <span class="vqt">' + esc(q.title) + "</span>" + questBar(q) + "<b>" + questPct(q) + "%</b></button>").join("") + "</div>" : "") +
-    (mine && !questsOf(id).some((q) => !questFinished(q)) ? '<button type="button" class="vqadd" data-qnew="1">🎬 + 긴 프로젝트</button>' : "");
+  const qs = activeQuests(id);
+  return (qs.length ? '<div class="vquests">' + qs.slice(0, 4).map((q) => '<button type="button" class="vquest' + (questFinished(q) ? " fin" : "") + '" data-quest="' + id + "|" + esc(q.id) + '" title="' + esc(q.title) + " · " + questDone(q) + "/" + q.stages.length + '단계">' + (questFinished(q) ? "🎉" : "🎬") + ' <span class="vqt">' + esc(q.title) + "</span>" + questBar(q) + "<b>" + questPct(q) + "%</b></button>").join("") + "</div>" : "") +
+    (mine ? '<button type="button" class="vqadd" data-qnew="1">🎬 + 프로젝트</button>' : "");
 }
 
 /* ---------- 입력 ---------- */
@@ -1484,6 +1504,8 @@ document.addEventListener("click", async (e) => {
   const qn = e.target.closest("[data-qnew]"); if (qn) { if (!S.me) { openCard("who"); return; } if (S.say) exitWalk(true); openCard({ type: "quest", id: S.me, q: "new" }); return; }
   const qo = e.target.closest("[data-quest]"); if (qo) { const [qid0, qq] = qo.dataset.quest.split("|"); if (S.say) exitWalk(true); S.qdel = null; if (S.card && S.card.type === "quest" && S.card.q === qq) closeCard(); else openCard({ type: "quest", id: qid0, q: qq }); return; }
   const qd = e.target.closest("[data-qdel]"); if (qd) { deleteQuest(qd.dataset.qdel); return; }
+  const qt = e.target.closest("[data-qtpl]"); if (qt) { const t = QUEST_TPL[+qt.dataset.qtpl], ta = document.getElementById("qStages"); if (t && ta) { ta.value = t[1].join("\n"); ta.focus(); } return; }
+  const qsd = e.target.closest("[data-qsdel]"); if (qsd) { const [qid, i] = qsd.dataset.qsdel.split("|"); editStages(qid, (x) => { x.stages.splice(+i, 1); }); return; }
   const kd = e.target.closest("[data-kudos]"); if (kd) { if (!kd.disabled) sendKudos(kd.dataset.kudos); return; }
   const el0 = e.target.closest("[data-editline]"); if (el0) { S.editLine = true; paintBoards(); return; }
   const pal = e.target.closest("[data-pal]");
@@ -1565,10 +1587,14 @@ document.addEventListener("click", async (e) => {
 });
 document.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && e.target.classList && (e.target.classList.contains("pal") || e.target.classList.contains("vhouse"))) { e.preventDefault(); e.target.click(); return; }
-  if ((e.key === " " || e.key === "ArrowUp") && !e.repeat && (e.target === document.body || (e.target.classList && e.target.classList.contains("pal")))) { e.preventDefault(); jumpMe(); return; }
+  if ((e.key === " " || e.key === "ArrowUp") && (e.target === document.body || (e.target.classList && e.target.classList.contains("pal")))) { e.preventDefault(); if (!e.repeat) chargeJump(); return; }
   if (e.key === "Escape") { if (S.card && S.me) closeCard(); else if (S.say) exitWalk(); }
 });
-document.addEventListener("keyup", (e) => walkKeys.delete(e.key));
+document.addEventListener("keyup", (e) => { walkKeys.delete(e.key); if ((e.key === " " || e.key === "ArrowUp") && chargeAt) releaseJump(); });
+/* 「⤴ 점프」 버튼도 길게 누르면 더 높이 */
+document.addEventListener("pointerdown", (e) => { if (e.button === 0 && e.target.closest && e.target.closest(".jumpb")) { e.preventDefault(); chargeJump(); } });
+document.addEventListener("pointerup", () => { if (chargeAt) releaseJump(); });
+window.addEventListener("blur", () => { if (chargeAt) releaseJump(); });
 document.addEventListener("change", (e) => {
   const qs = e.target.dataset && e.target.dataset.qstep;
   if (qs) { const [qid, i] = qs.split("|"); toggleStep(qid, +i, e.target.checked, e.target); return; }
@@ -1588,6 +1614,11 @@ document.addEventListener("submit", async (e) => {
   } else if (f === "status") {
     const v = (document.getElementById("statusIn") || {}).value || ""; if (!v.trim()) return;
     await setStatus("📌", v); sfx("add"); closeCard();
+  } else if (f === "qstage") {
+    const inp = document.getElementById("qStageIn"), name = (inp ? inp.value : "").trim().slice(0, 30); if (!name) return;
+    const qid = e.target.dataset.q; S.focusStage = true;
+    await editStages(qid, (x) => { if (x.stages.length < 12) x.stages.push({ name, done: false }); });
+    const ni = document.getElementById("qStageIn"); if (ni) ni.focus();
   } else if (f === "quest") {
     await createQuest((document.getElementById("qTitle") || {}).value, (document.getElementById("qStages") || {}).value);
   } else if (f === "vline") {
@@ -1641,7 +1672,7 @@ function startLive() {
       list.forEach((p) => { if (p.id !== S.me && POS[p.id] && p.f !== undefined) POS[p.id].f = (typeof p.f === "number") ? p.f : null; });
       paintAll();
     },
-    move: (p) => { if (p && p.jump) { if (p.id !== S.me && PAL[p.id]) doJump(p.id, true); return; } if (p && p.id !== S.me && POS[p.id]) { POS[p.id].f = (typeof p.f === "number") ? p.f : null; placeRow(); } },
+    move: (p) => { if (p && p.jump) { if (p.id !== S.me && PAL[p.id]) doJump(p.id, true, p.p); return; } if (p && p.id !== S.me && POS[p.id]) { POS[p.id].f = (typeof p.f === "number") ? p.f : null; placeRow(); } },
     chat: (m) => addChat(m),
     data: () => reload()
   });
