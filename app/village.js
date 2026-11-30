@@ -110,11 +110,11 @@
   v.id = "village";
   let html = '<div class="vsky" aria-hidden="true">' + [0, 1, 2, 3].map((i) => '<i class="c' + i + '">' + cloud() + "</i>").join("") + '</div><div class="vhill" aria-hidden="true"></div>';
   html += '<div class="vrow"><div class="vcol"><div class="vroul"></div><div class="vsign" aria-hidden="true"><b>홍보영상팀 마을</b><span>DREAM GUILD</span></div></div>' +
-    '<div class="vhouse" data-shop="1" role="button" tabindex="0" aria-label="마을 옷가게 들어가기" title="마을 옷가게"><span class="vlabel">마을 옷가게</span>' + svg(40, 40, SHOP(), "vart") + "</div>" + tree(0);
+    '<div class="vhouse" data-shop="1" role="button" tabindex="0" aria-label="마을 옷가게 들어가기"><span class="vlabel">마을 옷가게</span>' + svg(40, 40, SHOP(), "vart") + "</div>" + tree(0);
   MEMBERS.forEach((m, i) => {
     const draw = HOUSES[m.id];
     if (!draw) return;
-    html += '<div class="vcol"><div class="vboard" data-board="' + m.id + '"></div><div class="vhouse" data-house="' + m.id + '" role="button" tabindex="0" aria-label="' + m.place + ' 방 구경하기" title="' + m.place + ' — 방 구경하기"><span class="vlabel">' + m.place + "</span>" + svg(40, 40, draw(), "vart") + "</div></div>";
+    html += '<div class="vcol"><div class="vboard" data-board="' + m.id + '"></div><div class="vhouse" data-house="' + m.id + '" role="button" tabindex="0" aria-label="' + m.place + ' 방 구경하기"><span class="vlabel">' + m.place + "</span>" + svg(40, 40, draw(), "vart") + "</div></div>";
     if (i % 2 === 1 && i < MEMBERS.length - 1) html += tree((i + 1) / 2);
   });
   html += tree(1) + "</div>";

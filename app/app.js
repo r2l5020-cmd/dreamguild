@@ -173,7 +173,7 @@ function buildChatBar() {
   if (document.getElementById("chatbar")) return;
   const f = document.createElement("form");
   f.id = "chatbar"; f.className = "chatbar hit"; f.dataset.form = "bar"; f.autocomplete = "off";
-  f.innerHTML = '<button type="button" class="helpb" data-act="help" title="DREAM GUILD 사용법">❓ 도움말</button><button type="button" class="statb" data-act="status" title="지금 상태 팻말 걸기">📌 상태</button><span class="who" id="barWho"></span><label for="sayIn" class="sr">메시지</label><input id="sayIn" maxlength="200" autocomplete="off"><button type="submit" class="send">말하기</button><button type="button" class="jumpb" data-act="jump" title="점프 (스페이스, 누르고 있으면 더 높이)">⤴ 점프</button><button type="button" class="log" data-act="openLog" title="채팅 기록 보기">💬 기록</button>';
+  f.innerHTML = '<button type="button" class="helpb" data-act="help" title="DREAM GUILD 사용법">❓ 도움말</button><button type="button" class="statb" data-act="status" title="지금 상태 팻말 걸기">📌 상태</button><button type="button" class="statb" data-act="sticky" title="마을에 포스트잇 메모 붙이기">📝 메모</button><span class="who" id="barWho"></span><label for="sayIn" class="sr">메시지</label><input id="sayIn" maxlength="200" autocomplete="off"><button type="submit" class="send">말하기</button><button type="button" class="jumpb" data-act="jump" title="점프 (스페이스, 누르고 있으면 더 높이)">⤴ 점프</button><button type="button" class="log" data-act="openLog" title="채팅 기록 보기">💬 기록</button>';
   const inp = f.querySelector("input");
   f.addEventListener("pointerdown", () => D.wantFocus(true));
   inp.addEventListener("focus", () => {
@@ -262,6 +262,7 @@ function paintAll() {
   const svg = document.getElementById("fireSvg"); if (svg) { svg.setAttribute("width", Math.round(44 + 22 * k)); svg.setAttribute("height", Math.round(50 + 25 * k)); }
   const mt = document.getElementById("fireMeter"); if (mt) mt.style.width = Math.round(k * 100) + "%";
   paintBoards();
+  paintStickies();
   placeRow();
 }
 /* 살짝 걸어 다니기 */
@@ -347,6 +348,7 @@ function addChat(m) {
   }
   else if (m.kind === "system") { if (m.member !== S.me) toast(m.text); }
   else if (m.kind === "join" || m.kind === "leave") { /* 접속 기록은 채팅 기록에만 남아요 */ }
+  else if (m.kind === "sticky") { const fresh = Date.now() - new Date(m.created_at).getTime() < 60000; if (fresh && m.member !== S.me && byId(m.member)) { sfx("note"); toast("📝 " + byId(m.member).name + " 님이 마을에 메모를 붙였어요"); } }
   else if (m.kind === "garden") {
     const to = String(m.text || "").split("|")[0], fresh = Date.now() - new Date(m.created_at).getTime() < 60000;
     if (fresh && m.member !== S.me && byId(m.member)) { potFx(to, "waterfx", "<i></i><i></i><i></i><i></i>"); if (to === S.me) { sfx("note"); toast("💧 " + byId(m.member).name + " 님이 내 화분에 물을 줬어요!"); } }
@@ -791,6 +793,7 @@ function eventText(x) {
   const m = byId(x.member), nm = m ? m.name : "";
   if (x.kind === "lunch" && m) return "🍽 " + nm + " 님의 룰렛 추천메뉴: " + x.text;
   if (x.kind === "join" && m) return "🌅 " + nm + " 님이 들어왔어요";
+  if (x.kind === "sticky" && m) return "📝 " + nm + " 님이 메모를 붙였어요: " + String(x.text || "");
   if (x.kind === "garden" && m) { const to = byId(String(x.text || "").split("|")[0]); return "💧 " + nm + " 님이 " + (to ? to.name + " 님의 " : "") + "화분에 물을 줬어요"; }
   if (x.kind === "kudos" && m) { const to = byId(String(x.text || "").split("|")[0]); return "👏 " + nm + " 님이 " + (to ? to.name + " 님에게 " : "") + "「고생했어요」"; }
   if (x.kind === "leave" && m) return "🌙 " + nm + " 님이 나갔어요" + (x.text && x.text !== "퇴장" ? " · " + x.text : "");
@@ -858,6 +861,7 @@ function paintSkyChat() {
     el = document.createElement("div"); el.id = "skychat"; el.className = "hit";
     el.innerHTML = '<button type="button" class="sc-head" data-act="openLog" title="전체 채팅 기록 보기">💬 채팅 기록 <span>전체 보기 ›</span></button><ul class="sc-list" aria-live="polite"></ul>';
     document.body.appendChild(el);
+    chatGrip(el); applyChatSize(el);
     if (PROGRAM) requestAnimationFrame(placePanels);
   }
   const rows = S.chat.slice(-30).map((x) => {
@@ -930,6 +934,42 @@ function buildProgramChrome() {
   }
 }
 
+/* 채팅 기록 칸 크기 조절 (오른쪽 아래 손잡이를 끌어요, 두 번 누르면 원래 크기) — 이 컴퓨터에 기억 */
+function savePanelPos(el) {
+  const r = el.getBoundingClientRect(), W = window.innerWidth, H = window.innerHeight;
+  const right = r.left + r.width / 2 > W / 2, bottom = r.top + r.height / 2 > H / 2;
+  try { localStorage.setItem(PANEL_KEY(el.id), JSON.stringify({ ax: right ? "r" : "l", ay: bottom ? "b" : "t", x: Math.round(right ? W - r.right : r.left), y: Math.round(bottom ? H - r.bottom : r.top) })); } catch (x) {}
+}
+function chatSize() { try { return JSON.parse(localStorage.getItem("dg-size-skychat")) || null; } catch (e) { return null; } }
+function applyChatSize(el) {
+  const z = chatSize(), list = el.querySelector(".sc-list"); if (!list) return;
+  el.style.width = z ? z.w + "px" : ""; list.style.height = z ? z.h + "px" : "";
+}
+function chatGrip(el) {
+  const g = document.createElement("i"); g.className = "sc-grip"; g.setAttribute("aria-hidden", "true"); el.appendChild(g);
+  let rz = null;
+  g.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return; e.preventDefault(); e.stopPropagation();
+    const r = el.getBoundingClientRect(), list = el.querySelector(".sc-list");
+    el.style.right = el.style.bottom = "auto"; el.style.left = r.left + "px"; el.style.top = r.top + "px";
+    rz = { sx: e.clientX, sy: e.clientY, w: r.width, h: list.offsetHeight, left: r.left, top: r.top };
+    g.setPointerCapture(e.pointerId); el.classList.add("resizing");
+  });
+  g.addEventListener("pointermove", (e) => {
+    if (!rz) return; const list = el.querySelector(".sc-list");
+    el.style.width = Math.max(220, Math.min(rz.w + e.clientX - rz.sx, window.innerWidth - rz.left - 4, 720)) + "px";
+    list.style.height = Math.max(60, Math.min(rz.h + e.clientY - rz.sy, window.innerHeight - rz.top - 120, 600)) + "px";
+  });
+  const end = () => {
+    if (!rz) return; rz = null; el.classList.remove("resizing");
+    const list = el.querySelector(".sc-list");
+    try { localStorage.setItem("dg-size-skychat", JSON.stringify({ w: Math.round(el.offsetWidth), h: Math.round(list.offsetHeight) })); } catch (e) {}
+    if (PROGRAM) { savePanelPos(el); placePanels(); } else { el.style.left = el.style.top = el.style.right = el.style.bottom = ""; }
+  };
+  g.addEventListener("pointerup", end); g.addEventListener("pointercancel", end);
+  g.addEventListener("dblclick", (e) => { e.stopPropagation(); try { localStorage.removeItem("dg-size-skychat"); } catch (x) {} applyChatSize(el); if (PROGRAM) placePanels(); });
+}
+
 /* (프로그램) 시계 칸 · 채팅 기록 칸을 끌어서 옮겨요. 가까운 모서리 기준으로 기억해서 창 크기가 바뀌어도 그 자리 근처에 있어요. 두 번 누르면 원래 자리. */
 let panelDrag = null;
 const PANEL_KEY = (id) => "dg-pos-" + id;
@@ -969,10 +1009,7 @@ if (PROGRAM) {
   const endPanel = () => {
     const d = panelDrag; panelDrag = null; if (!d || !d.moved) return;
     d.el.classList.remove("dragging");
-    const r = d.el.getBoundingClientRect(), W = window.innerWidth, H = window.innerHeight;
-    const right = r.left + r.width / 2 > W / 2, bottom = r.top + r.height / 2 > H / 2;
-    const p = { ax: right ? "r" : "l", ay: bottom ? "b" : "t", x: Math.round(right ? W - r.right : r.left), y: Math.round(bottom ? H - r.bottom : r.top) };
-    try { localStorage.setItem(PANEL_KEY(d.el.id), JSON.stringify(p)); } catch (x) {}
+    savePanelPos(d.el);
     // 끈 뒤에 따라오는 클릭(채팅 기록 열기 등)은 막아요
     const stop = (ev) => { ev.stopPropagation(); ev.preventDefault(); };
     document.addEventListener("click", stop, { capture: true, once: true }); setTimeout(() => document.removeEventListener("click", stop, { capture: true }), 50);
@@ -1254,6 +1291,8 @@ function renderCard() {
       (edit ? decorPanel(m.id, info.lv) :
         '<div class="rowline"><p class="muted" style="margin:0;flex:1">' + esc(m.name) + " · Lv." + info.lv + " " + esc(titleOf(m, info.lv, route)) + (mine ? "" : " · 방 구경은 마음껏!") + "</p>" +
         (mine ? '<button class="ghost" data-act="decor">방 꾸미기</button>' : "") + '<button class="ghost" data-person="' + m.id + '">👤 스테이터스</button></div>') + "</div>";
+  } else if (c && c.type === "sticky") {
+    html = stickyHTML(c);
   } else if (c && c.type === "garden") {
     html = gardenHTML(c);
   } else if (c === "status") {
@@ -1582,7 +1621,7 @@ function paintPots() {
     const html = '<span class="vplant">' + plantIcon(st) + "</span><i class=\"vpotb\" aria-hidden=\"true\"></i>" +
       (st && st.ready ? '<b class="vbadge rd" aria-hidden="true">✨</b>' : st && st.canWater ? '<b class="vbadge wt" aria-hidden="true">💧</b>' : "");
     const label = m.name + " 님의 화분" + (st ? " · " + st.sd.name + (st.ready ? " 다 자랐어요" : " " + st.grow + "/" + st.sd.need + (st.canWater ? " · 물이 필요해요" : "")) : (mine ? " · 씨앗을 심어 보세요" : " · 비어 있어요"));
-    if (pot._h !== html + label) { pot._h = html + label; pot.innerHTML = html; pot.title = label; pot.setAttribute("aria-label", label); pot.classList.toggle("empty", !st); pot.classList.toggle("mine", mine); }
+    if (pot._h !== html + label) { pot._h = html + label; pot.innerHTML = html; pot.setAttribute("aria-label", label); pot.classList.toggle("empty", !st); pot.classList.toggle("mine", mine); }
   });
 }
 if (WEB) setInterval(paintPots, 60000);
@@ -1801,8 +1840,106 @@ window.addEventListener("pointerdown", () => { skillKey = null; tabNav = false; 
 document.addEventListener("keydown", (e) => { if (e.key === "Tab") tabNav = true; }, true);
 window.addEventListener("blur", () => { skillKey = null; });
 
+/* ---------- 포스트잇 메모 (마을 위에 붙이는 중요한 말) ----------
+   내 layout.stickies [{id, text, color, x, y, at}] — x·y는 창 크기에 대한 비율(0~1, 왼쪽 위 모서리).
+   각자 자기 메모만 쓰고·옮기고·떼요. 동료 메모는 보기만. 한 사람 최대 STICKY_MAX장. */
+const STICKY_MAX = 5, STICKY_LEN = 120;
+const STICKY_COLORS = [["yellow", "#FFE680"], ["pink", "#FFC2D6"], ["green", "#C8EFA8"], ["blue", "#BFE0FF"], ["purple", "#E0CCFF"]];
+const stickyColor = (c) => (STICKY_COLORS.find((x) => x[0] === c) || STICKY_COLORS[0])[1];
+function stickiesOf(id) { const a = layoutData(id).stickies; return Array.isArray(a) ? a.filter((s) => s && s.id && s.text) : []; }
+const tiltOf = (sid) => { let h = 0; for (const ch of String(sid)) h = (h * 31 + ch.charCodeAt(0)) | 0; return ((Math.abs(h) % 7) - 3) * 0.9; };
+let stickyDrag = null;
+function paintStickies() {
+  let box = document.getElementById("stickies");
+  if (!box) { box = document.createElement("div"); box.id = "stickies"; document.body.appendChild(box); }
+  const want = new Map();
+  MEMBERS.forEach((m) => stickiesOf(m.id).forEach((s) => want.set(m.id + "|" + s.id, { m, s })));
+  box.querySelectorAll(".sticky").forEach((el) => { if (!want.has(el.dataset.key)) el.remove(); });
+  const W = window.innerWidth, H = window.innerHeight;
+  want.forEach(({ m, s }, key) => {
+    let el = box.querySelector('.sticky[data-key="' + CSS.escape(key) + '"]');
+    const mine = m.id === S.me;
+    if (!el) { el = document.createElement("div"); el.className = "sticky hit"; el.dataset.key = key; el.setAttribute("role", "note"); box.appendChild(el); }
+    const sig = s.text + "|" + s.color + "|" + mine;
+    if (el._sig !== sig) {
+      el._sig = sig;
+      el.style.setProperty("--stc", stickyColor(s.color)); el.style.setProperty("--tilt", tiltOf(s.id) + "deg");
+      el.classList.toggle("mine", mine); el.dataset.owner = m.id; el.dataset.sid = s.id;
+      el.setAttribute("aria-label", m.name + " 님의 메모: " + s.text);
+      el.innerHTML = '<i class="pin" aria-hidden="true"></i><p>' + esc(s.text) + '</p><small>— ' + esc(m.name) + "</small>" +
+        (mine ? '<button type="button" class="stx" data-unstick="' + esc(s.id) + '" aria-label="메모 떼기">✕</button>' : "");
+    }
+    if (stickyDrag && stickyDrag.el === el) return; // 끄는 중엔 자리 그대로
+    const w = el.offsetWidth || 160, h = el.offsetHeight || 100, top = PROGRAM ? 36 : 0;
+    const x = Math.max(0, Math.min((+s.x || 0) * W, W - w)), y = Math.max(top, Math.min((+s.y || 0) * H, H - h - 60));
+    el.style.left = Math.round(x) + "px"; el.style.top = Math.round(y) + "px";
+  });
+}
+window.addEventListener("resize", () => paintStickies());
+/* 내 메모: 끌어서 옮기고, 그냥 누르면 고치기 */
+document.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0) return;
+  const el = e.target.closest && e.target.closest(".sticky.mine"); if (!el || e.target.closest(".stx")) return;
+  const r = el.getBoundingClientRect();
+  stickyDrag = { el, sx: e.clientX, sy: e.clientY, x: r.left, y: r.top, moved: false, id: e.pointerId };
+});
+document.addEventListener("pointermove", (e) => {
+  const d = stickyDrag; if (!d) return;
+  const dx = e.clientX - d.sx, dy = e.clientY - d.sy;
+  if (!d.moved && Math.abs(dx) + Math.abs(dy) < 5) return;
+  if (!d.moved) { d.moved = true; d.el.classList.add("dragging"); try { d.el.setPointerCapture(d.id); } catch (x) {} }
+  const W = window.innerWidth, H = window.innerHeight;
+  d.el.style.left = Math.max(0, Math.min(d.x + dx, W - d.el.offsetWidth)) + "px";
+  d.el.style.top = Math.max(PROGRAM ? 36 : 0, Math.min(d.y + dy, H - d.el.offsetHeight - 60)) + "px";
+});
+async function endStickyDrag() {
+  const d = stickyDrag; stickyDrag = null; if (!d) return;
+  const sid = d.el.dataset.sid;
+  if (!d.moved) { openCard({ type: "sticky", sid }); return; }
+  d.el.classList.remove("dragging");
+  const stop = (ev) => { ev.stopPropagation(); ev.preventDefault(); };
+  document.addEventListener("click", stop, { capture: true, once: true }); setTimeout(() => document.removeEventListener("click", stop, { capture: true }), 50);
+  const x = Math.round(parseFloat(d.el.style.left) / window.innerWidth * 1000) / 1000, y = Math.round(parseFloat(d.el.style.top) / window.innerHeight * 1000) / 1000;
+  await saveMine((L) => { L.stickies = (Array.isArray(L.stickies) ? L.stickies : []).map((s) => (s && s.id === sid ? Object.assign({}, s, { x, y }) : s)); });
+}
+document.addEventListener("pointerup", endStickyDrag); document.addEventListener("pointercancel", () => { if (stickyDrag) { stickyDrag.moved = true; endStickyDrag(); } });
+function stickyHTML(c) {
+  const cur = c.sid ? stickiesOf(S.me).find((s) => s.id === c.sid) : null, n = stickiesOf(S.me).length;
+  const col = S.stickyColor || (cur && cur.color) || "yellow";
+  if (!cur && n >= STICKY_MAX) return '<div class="card hit sticky-card" role="dialog" aria-label="메모"><button class="x" data-act="close" aria-label="닫기">✕</button><p class="big">📝 메모</p><p class="muted">메모는 한 사람에 ' + STICKY_MAX + "장까지 붙일 수 있어요. 다 쓴 메모의 ✕를 눌러 떼고 다시 붙여 주세요.</p></div>";
+  return '<div class="card hit sticky-card" role="dialog" aria-label="메모"><button class="x" data-act="close" aria-label="닫기">✕</button>' +
+    '<p class="big">📝 ' + (cur ? "메모 고치기" : "마을에 메모 붙이기") + "</p>" +
+    '<p class="muted">모두가 꼭 봤으면 하는 말을 적어요. 마을 위에 포스트잇처럼 붙고, 끌어서 자리를 옮길 수 있어요. (' + (cur ? n : n + 1) + "/" + STICKY_MAX + "장)</p>" +
+    '<form data-form="sticky" autocomplete="off"><label class="sr" for="stickyIn">메모 내용</label><textarea id="stickyIn" maxlength="' + STICKY_LEN + '" rows="3" placeholder="예: 금요일 3시 전체 회의 · 회의실 B">' + esc(cur ? cur.text : S.stickyDraft || "") + "</textarea>" +
+    '<div class="stcols" role="radiogroup" aria-label="메모 색">' + STICKY_COLORS.map(([k, v]) => '<button type="button" role="radio" aria-checked="' + (k === col) + '" aria-label="' + k + '" class="stcol' + (k === col ? " on" : "") + '" data-stcolor="' + k + '" style="background:' + v + '"></button>').join("") + "</div>" +
+    '<div class="strow">' + (cur ? '<button type="button" class="ghost" data-unstick="' + esc(cur.id) + '">메모 떼기</button>' : "") + '<button class="primary" type="submit">' + (cur ? "고치기" : "붙이기") + "</button></div></form></div>";
+}
+async function submitSticky(c) {
+  const ta = document.getElementById("stickyIn"), text = (ta ? ta.value : "").trim().slice(0, STICKY_LEN); if (!text) { if (ta) ta.focus(); return; }
+  const color = S.stickyColor || "yellow";
+  if (c.sid) {
+    const ok = await saveMine((L) => { L.stickies = (Array.isArray(L.stickies) ? L.stickies : []).map((s) => (s && s.id === c.sid ? Object.assign({}, s, { text, color: S.stickyColor || s.color }) : s)); });
+    if (ok) { S.stickyColor = null; closeCard(); toast("📝 메모를 고쳤어요."); }
+    return;
+  }
+  if (stickiesOf(S.me).length >= STICKY_MAX) { toast("메모는 " + STICKY_MAX + "장까지예요."); return; }
+  const n = stickiesOf(S.me).length, x = Math.round((0.08 + Math.random() * 0.6) * 1000) / 1000, y = Math.round((0.14 + Math.random() * 0.22 + n * 0.02) * 1000) / 1000;
+  const note = { id: "s" + Date.now().toString(36), text, color, x, y, at: new Date().toISOString() };
+  const ok = await saveMine((L) => { L.stickies = (Array.isArray(L.stickies) ? L.stickies : []).concat([note]).slice(-STICKY_MAX); });
+  if (!ok) return;
+  S.stickyColor = null; S.stickyDraft = ""; closeCard(); sfx("add"); toast("📝 메모를 붙였어요! 끌어서 자리를 옮길 수 있어요.");
+  try { const row = await store.sendChat({ member: S.me, text: text.slice(0, 60), kind: "sticky" }); if (row) addChat(row); } catch (e) {}
+  const el = document.querySelector('.sticky[data-key="' + CSS.escape(S.me + "|" + note.id) + '"]'); if (el) { el.classList.add("fresh"); setTimeout(() => el.classList.remove("fresh"), 900); }
+}
+async function unstick(sid) {
+  const ok = await saveMine((L) => { L.stickies = (Array.isArray(L.stickies) ? L.stickies : []).filter((s) => s && s.id !== sid); });
+  if (ok) { if (S.card && S.card.type === "sticky") closeCard(); sfx("tick"); toast("메모를 뗐어요."); }
+}
+
 /* ---------- 입력 ---------- */
 document.addEventListener("click", async (e) => {
+  const ust = e.target.closest("[data-unstick]"); if (ust) { unstick(ust.dataset.unstick); return; }
+  const stc = e.target.closest("[data-stcolor]"); if (stc) { S.stickyColor = stc.dataset.stcolor; document.querySelectorAll(".stcol").forEach((b) => { const on = b === stc; b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); }); return; }
   const pot = e.target.closest("[data-pot]"); if (pot) { if (S.say) exitWalk(true); if (S.card && S.card.type === "garden" && S.card.id === pot.dataset.pot) closeCard(); else openCard({ type: "garden", id: pot.dataset.pot }); return; }
   const sdb = e.target.closest("[data-seed]"); if (sdb) { if (!sdb.disabled) plantSeed(sdb.dataset.seed); return; }
   const wtb = e.target.closest("[data-water]"); if (wtb) { waterPlant(wtb.dataset.water); return; }
@@ -1867,6 +2004,7 @@ document.addEventListener("click", async (e) => {
   else if (a === "clearTry") { S.tryOn = null; renderCard(); }
   else if (a === "jump") jumpMe();
   else if (a === "status") { if (!S.me) { openCard("who"); return; } if (S.say) exitWalk(true); if (S.card === "status") closeCard(); else openCard("status"); }
+  else if (a === "sticky") { if (!S.me) { openCard("who"); return; } if (S.say) exitWalk(true); S.stickyColor = null; if (S.card && S.card.type === "sticky") closeCard(); else openCard({ type: "sticky" }); }
   else if (a === "clearStatus") { await setStatus("", ""); closeCard(); }
   else if (a === "spin") spinLunch();
   else if (a === "inbox") { if (!S.me) { openCard("who"); return; } if (S.say) exitWalk(true); openCard("inbox"); }
@@ -1923,6 +2061,8 @@ document.addEventListener("submit", async (e) => {
     const title = (S.draft || "").trim(); if (!title || !S.me) return;
     S.draft = ""; S.focusInput = true;
     await act(() => store.add({ member: S.me, week: ymd(S.week), title: title.slice(0, 60), size: S.size, done: false }));
+  } else if (f === "sticky") {
+    await submitSticky(S.card && S.card.type === "sticky" ? S.card : {});
   } else if (f === "status") {
     const v = (document.getElementById("statusIn") || {}).value || ""; if (!v.trim()) return;
     await setStatus("📌", v); sfx("add"); closeCard();
