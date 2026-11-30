@@ -347,6 +347,10 @@ function addChat(m) {
   }
   else if (m.kind === "system") { if (m.member !== S.me) toast(m.text); }
   else if (m.kind === "join" || m.kind === "leave") { /* 접속 기록은 채팅 기록에만 남아요 */ }
+  else if (m.kind === "garden") {
+    const to = String(m.text || "").split("|")[0], fresh = Date.now() - new Date(m.created_at).getTime() < 60000;
+    if (fresh && m.member !== S.me && byId(m.member)) { potFx(to, "waterfx", "<i></i><i></i><i></i><i></i>"); if (to === S.me) { sfx("note"); toast("💧 " + byId(m.member).name + " 님이 내 화분에 물을 줬어요!"); } }
+  }
   else if (m.kind === "kudos") {
     const to = String(m.text || "").split("|")[0], fresh = Date.now() - new Date(m.created_at).getTime() < 60000;
     if (fresh && m.member !== S.me && byId(to) && byId(m.member)) { hopPal(to); kudosFx(to); if (to === S.me) { sfx("note"); toast("👏 " + byId(m.member).name + " 님이 「고생했어요」 응원을 보냈어요! +" + KUDOS_XP + " XP", true); } else toast(eventText(m)); }
@@ -496,7 +500,7 @@ function unlockedBetween(id, a, b) {
 
 /* ---------- 옷장과 옷가게 ---------- */
 const spentOf = (id) => closetOf(id).owned.reduce((a, x) => a + ((outfitById(x) || {}).price || 0), 0);
-const goldOf = (id) => Math.max(0, xpOf(id) - spentOf(id));
+const goldOf = (id) => Math.max(0, xpOf(id) - spentOf(id) + gardenGold(id)); // 텃밭 수확·물 주기 골드 포함
 async function saveCloset(c) {
   const cur = S.rooms && S.rooms[S.me];
   const L = cur && cur.items ? JSON.parse(JSON.stringify(cur)) : Object.assign(defaultLayout(), cur || {});
@@ -669,6 +673,7 @@ function paintBoards() {
   });
   S.justDone = null;
   layoutBoards();
+  paintPots();
 }
 /* 집이 붙어 있어도 할 일 판이 겹치지 않게: 판 너비 ≤ 양옆 집 가운데까지의 거리 (판은 집 가운데 정렬이라 이러면 절대 안 겹쳐요) */
 function layoutBoards() {
@@ -765,6 +770,7 @@ function eventText(x) {
   const m = byId(x.member), nm = m ? m.name : "";
   if (x.kind === "lunch" && m) return "🍽 " + nm + " 님의 룰렛 추천메뉴: " + x.text;
   if (x.kind === "join" && m) return "🌅 " + nm + " 님이 들어왔어요";
+  if (x.kind === "garden" && m) { const to = byId(String(x.text || "").split("|")[0]); return "💧 " + nm + " 님이 " + (to ? to.name + " 님의 " : "") + "화분에 물을 줬어요"; }
   if (x.kind === "kudos" && m) { const to = byId(String(x.text || "").split("|")[0]); return "👏 " + nm + " 님이 " + (to ? to.name + " 님에게 " : "") + "「고생했어요」"; }
   if (x.kind === "leave" && m) return "🌙 " + nm + " 님이 나갔어요" + (x.text && x.text !== "퇴장" ? " · " + x.text : "");
   if (x.kind === "system" || !m) return x.text;
@@ -1140,6 +1146,11 @@ function helpHTML() {
       "맨 위 <b>⭐ 직업 전용 옷</b>은 나만 살 수 있어요. 🔒 표시가 붙은 옷은 그 레벨이 되면 열려요.",
       "산 옷은 내 카드의 <b>옷장</b>이나 옷가게에서 눌러 입고 벗어요. 동료들 화면에도 입은 모습이 보여요.",
     ]) +
+    (WEB ? sec("🪴", "마을 텃밭", [
+      "집 오른쪽 아래의 <b>화분</b>을 눌러 씨앗을 심어요. 선인장·튤립·딸기·해바라기, 레벨이 오르면 수박·벚꽃나무도 열려요.",
+      "물을 정해진 만큼 받으면 다 자라요. 화분마다 물은 " + (WATER_GAP / 3600000) + "시간에 한 번(누가 주든) 줄 수 있어서, 하루에 몇 번 들러 주면 돼요. 💧 표시가 뜬 화분은 지금 물이 필요해요.",
+      "다 자라면(✨) 주인이 수확해서 골드를 받아요. <b>동료 화분에 물을 주면</b> 그 화분이 빨리 자라고, 나도 +" + HELP_GOLD + " 골드예요.",
+    ]) : "") +
     sec("🎬", "긴 프로젝트 · 상태 팻말 · 응원", [
       "몇 주씩 걸리는 일은 <b>프로젝트</b>로 만들어요. " + (WEB ? "내 집 위 「🎬 + 프로젝트」나 " : "") + "내 카드의 「+ 새 프로젝트」에서 이름과 단계를 적어요. 프로젝트마다 단계를 다르게 정할 수 있고(보기 틀을 눌러 시작해도 돼요), 여러 개를 동시에 진행해도 돼요. 만든 뒤에도 단계를 더하거나 지울 수 있어요. 단계를 하나 끝낼 때마다 +" + QXP + " XP, 진행 막대가 " + (WEB ? "집 위에" : "카드에") + " 보여요.",
       "채팅창 왼쪽 「📌 상태」로 <b>지금 뭐 하는지</b>(촬영 중·편집 중·외근 중…)를 걸어요. 내 캐릭터 머리 위에 팻말이 뜨고, 다음 날이면 저절로 내려가요. 내 팻말을 눌러도 바꿀 수 있어요.",
@@ -1220,6 +1231,8 @@ function renderCard() {
       (edit ? decorPanel(m.id, info.lv) :
         '<div class="rowline"><p class="muted" style="margin:0;flex:1">' + esc(m.name) + " · Lv." + info.lv + " " + esc(titleOf(m, info.lv, route)) + (mine ? "" : " · 방 구경은 마음껏!") + "</p>" +
         (mine ? '<button class="ghost" data-act="decor">방 꾸미기</button>' : "") + '<button class="ghost" data-person="' + m.id + '">👤 스테이터스</button></div>') + "</div>";
+  } else if (c && c.type === "garden") {
+    html = gardenHTML(c);
   } else if (c === "status") {
     html = statusHTML();
   } else if (c && c.type === "quest") {
@@ -1248,7 +1261,7 @@ function renderCard() {
         '<b class="ptitle">' + esc(titleOf(m, info.lv, route)) + "</b>" +
         '<p class="muted" style="margin:4px 0 0">' + (info.lv < 20 ? info.into + " / " + info.need + " XP" : "만렙") + (nx ? " · 다음 Lv." + nx.lv + " " + esc(nx.title) : "") + "</p>" +
         '<span class="xp"><i style="width:' + info.pct + '%"></i></span>' +
-        '<p class="gold">🪙 ' + goldOf(m.id) + ' 골드 <span class="muted">· 모은 XP만큼 생겨요</span></p>' +
+        '<p class="gold">🪙 ' + goldOf(m.id) + ' 골드 <span class="muted">· 모은 XP + 텃밭 수확</span></p>' +
         '<div class="pbtns"><button class="ghost" data-goroom="' + m.id + '">🏠 ' + (mine ? "내 방" : "방 구경") + "</button>" + (mine ? '<button class="ghost" data-act="openShop">👕 옷가게</button><button class="ghost" data-act="inbox">✉ 쪽지함' + (unreadNotes().length ? ' <b class="nbadge">' + unreadNotes().length + "</b>" : "") + "</button>" : "") + "</div>" +
       "</div></div>" +
       (mine ? '<p class="pnow">' + (statusOf(m.id) ? esc(statusOf(m.id).icon + " " + statusOf(m.id).text) + " " : "") + '<button class="ghost sm" data-act="status">📌 ' + (statusOf(m.id) ? "상태 바꾸기" : "지금 상태 걸기") + "</button></p>" : (statusOf(m.id) ? '<p class="pnow">' + esc(statusOf(m.id).icon + " " + statusOf(m.id).text) + "</p>" : "")) +
@@ -1496,8 +1509,136 @@ function boardExtrasHTML(id, mine) {
     (mine ? '<button type="button" class="vqadd" data-qnew="1">🎬 + 프로젝트</button>' : "");
 }
 
+/* ---------- 마을 텃밭 (집 옆 화분) ----------
+   내 화분: layout.garden {plant:{id,seed,at}, waters:[시각], harvests:[{seed,at,gold}]}
+   동료 화분에 준 물: 내 layout.helps [{to,pid,at}] (각자 자기 기록만 저장해요)
+   물은 누가 주든 화분마다 WATER_GAP에 한 번. 물을 need번 받으면 다 자라고, 주인이 수확하면 골드. 동료 화분에 물을 주면 나 +HELP_GOLD. */
+const WATER_GAP = 2 * 3600 * 1000, HELP_GOLD = 2;
+const SEEDS = [
+  { id: "cactus", name: "선인장", icon: "🌵", need: 2, gold: 8 },
+  { id: "tulip", name: "튤립", icon: "🌷", need: 3, gold: 15 },
+  { id: "straw", name: "딸기", icon: "🍓", need: 4, gold: 22 },
+  { id: "sunflower", name: "해바라기", icon: "🌻", need: 5, gold: 30 },
+  { id: "melon", name: "수박", icon: "🍉", need: 6, gold: 40, lv: 3 },
+  { id: "sakura", name: "벚꽃나무", icon: "🌸", need: 8, gold: 60, lv: 5 },
+];
+const seedById = (sid) => SEEDS.find((x) => x.id === sid);
+function gardenOf(id) { const g = layoutData(id).garden; return g && typeof g === "object" ? g : {}; }
+function helpsOf(id) { const h = layoutData(id).helps; return Array.isArray(h) ? h : []; }
+function plantOf(id) { const p = gardenOf(id).plant; return p && seedById(p.seed) ? p : null; }
+/* 지금 화분이 받은 물 (주인 + 동료들) — 시간 순 */
+function watersOf(id) {
+  const p = plantOf(id); if (!p) return [];
+  const own = (Array.isArray(gardenOf(id).waters) ? gardenOf(id).waters : []).map((at) => ({ by: id, at }));
+  const others = [];
+  MEMBERS.forEach((m) => { if (m.id !== id) helpsOf(m.id).forEach((h) => { if (h && h.to === id && h.pid === p.id) others.push({ by: m.id, at: h.at }); }); });
+  return own.concat(others).filter((w) => w.at && new Date(w.at) >= new Date(p.at)).sort((a, b) => new Date(a.at) - new Date(b.at));
+}
+function plantState(id) {
+  const p = plantOf(id); if (!p) return null;
+  const sd = seedById(p.seed), ws = watersOf(id), grow = Math.min(sd.need, ws.length), ready = grow >= sd.need;
+  const last = ws.length ? new Date(ws[ws.length - 1].at).getTime() : 0, wait = last ? Math.max(0, last + WATER_GAP - Date.now()) : 0;
+  return { p, sd, ws, grow, ready, last, wait, canWater: !ready && wait === 0 };
+}
+function plantIcon(st) { if (!st) return ""; if (st.ready) return st.sd.icon; const r = st.grow / st.sd.need; return r === 0 ? "🫘" : r < 0.5 ? "🌱" : "🌿"; }
+function gardenGold(id) {
+  const hv = Array.isArray(gardenOf(id).harvests) ? gardenOf(id).harvests : [];
+  return hv.reduce((a, h) => a + (+h.gold || 0), 0) + helpsOf(id).length * HELP_GOLD;
+}
+const agoText = (iso) => { const ms = Date.now() - new Date(iso).getTime(); return ms < 60000 ? "방금" : durText(ms) + " 전"; };
+
+/* 마을의 화분들 (집 오른쪽 아래) */
+function paintPots() {
+  if (!WEB) return;
+  MEMBERS.forEach((m) => {
+    const col = document.querySelector('.vhouse[data-house="' + m.id + '"]'); if (!col) return;
+    const vcol = col.parentElement;
+    let pot = vcol.querySelector(".vpot");
+    if (!pot) { pot = document.createElement("button"); pot.type = "button"; pot.className = "vpot"; pot.dataset.pot = m.id; vcol.appendChild(pot); }
+    const st = plantState(m.id), mine = m.id === S.me;
+    const html = '<span class="vplant">' + plantIcon(st) + "</span><i class=\"vpotb\" aria-hidden=\"true\"></i>" +
+      (st && st.ready ? '<b class="vbadge rd" aria-hidden="true">✨</b>' : st && st.canWater ? '<b class="vbadge wt" aria-hidden="true">💧</b>' : "");
+    const label = m.name + " 님의 화분" + (st ? " · " + st.sd.name + (st.ready ? " 다 자랐어요" : " " + st.grow + "/" + st.sd.need + (st.canWater ? " · 물이 필요해요" : "")) : (mine ? " · 씨앗을 심어 보세요" : " · 비어 있어요"));
+    if (pot._h !== html + label) { pot._h = html + label; pot.innerHTML = html; pot.title = label; pot.setAttribute("aria-label", label); pot.classList.toggle("empty", !st); pot.classList.toggle("mine", mine); }
+  });
+}
+if (WEB) setInterval(paintPots, 60000);
+
+function gardenHTML(c) {
+  const m = byId(c.id), mine = c.id === S.me, st = plantState(c.id), g = gardenOf(c.id);
+  const hv = Array.isArray(g.harvests) ? g.harvests : [], tally = {};
+  hv.forEach((h) => { tally[h.seed] = (tally[h.seed] || 0) + 1; });
+  let body = "";
+  if (!st) {
+    body = mine ? '<p class="muted">씨앗을 골라 심어요. 물을 정해진 만큼 받으면 다 자라고, 수확하면 골드가 생겨요.</p><div class="seedgrid">' +
+      SEEDS.map((sd) => { const lock = (sd.lv || 1) > myLv(); return '<button type="button" class="seedbtn' + (lock ? " lock" : "") + '" data-seed="' + sd.id + '"' + (lock ? " disabled" : "") + '><span class="si">' + sd.icon + "</span><b>" + sd.name + "</b><small>" + (lock ? "🔒 Lv." + sd.lv + "부터" : "물 " + sd.need + "번 · +" + sd.gold + " 골드") + "</small></button>"; }).join("") + "</div>"
+      : '<p class="muted">아직 아무것도 심지 않았어요.</p>';
+  } else {
+    const who = (w) => (w.by === S.me ? "나" : (byId(w.by) || { name: "?" }).name);
+    body = '<div class="plantbig"><span class="pi' + (st.ready ? " rd" : "") + '">' + plantIcon(st) + '</span><div><b>' + st.sd.name + "</b>" +
+      '<div class="qhead"><i class="qbar" aria-hidden="true"><b style="width:' + Math.round(st.grow / st.sd.need * 100) + '%"></b></i><b>💧 ' + st.grow + " / " + st.sd.need + "</b></div>" +
+      '<p class="muted" style="margin:0">' + (st.ws.length ? "마지막 물: " + agoText(st.ws[st.ws.length - 1].at) + " · " + esc(who(st.ws[st.ws.length - 1])) : "아직 물을 한 번도 안 받았어요") + "</p></div></div>" +
+      (st.ready
+        ? (mine ? '<button type="button" class="primary big-btn" data-harvest="1">🧺 수확하기 · +' + st.sd.gold + " 골드</button>" : '<p class="note">다 자랐어요! ' + esc(m.name) + " 님이 수확하길 기다리고 있어요.</p>")
+        : (S.me ? (st.canWater ? '<button type="button" class="primary big-btn" data-water="' + m.id + '">💧 물 주기' + (mine ? "" : " · 나 +" + HELP_GOLD + " 골드") + "</button>"
+                               : '<button type="button" class="ghost big-btn" disabled>촉촉해요 · ' + durText(st.wait) + " 뒤에 또 줄 수 있어요</button>") : "")) +
+      (st.ws.length ? '<ul class="waterlog">' + st.ws.slice(-5).reverse().map((w) => "<li>💧 " + esc(who(w)) + " <time>" + agoText(w.at) + "</time></li>").join("") + "</ul>" : "");
+  }
+  return '<div class="card hit garden-card" role="dialog" aria-label="' + esc(m.name) + ' 님의 화분"><button class="x" data-act="close" aria-label="닫기">✕</button>' +
+    '<p class="big">🪴 ' + esc(m.name) + " 님의 화분</p>" + body +
+    (hv.length ? '<p class="muted" style="margin:10px 0 0">지금까지 수확: ' + Object.keys(tally).map((k) => (seedById(k) || { icon: "?" }).icon + "×" + tally[k]).join(" ") + "</p>" : "") +
+    '<p class="note" style="margin-top:10px">화분마다 물은 ' + (WATER_GAP / 3600000) + "시간에 한 번 줄 수 있어요(누가 주든). 동료 화분에 물을 주면 나도 +" + HELP_GOLD + " 골드!</p></div>";
+}
+
+async function plantSeed(sid) {
+  const sd = seedById(sid); if (!sd || plantOf(S.me)) return;
+  if ((sd.lv || 1) > myLv()) { toast("Lv." + sd.lv + "이 되면 심을 수 있어요."); return; }
+  const ok = await saveMine((L) => { const g = Object.assign({}, L.garden && typeof L.garden === "object" ? L.garden : {}); g.plant = { id: "p" + Date.now().toString(36), seed: sid, at: new Date().toISOString() }; g.waters = []; L.garden = g; });
+  if (ok) { sfx("add"); toast(sd.icon + " " + sd.name + " 씨앗을 심었어요! 물을 " + sd.need + "번 주면 다 자라요."); }
+}
+function potFx(id, cls, html) {
+  const pot = document.querySelector('.vpot[data-pot="' + id + '"]'); if (!pot) return null;
+  const r = pot.getBoundingClientRect(), fx = document.createElement("div");
+  fx.className = cls; fx.style.left = (r.left + r.width / 2) + "px"; fx.style.top = r.top + "px"; fx.innerHTML = html;
+  document.body.appendChild(fx); setTimeout(() => fx.remove(), 1400); return pot;
+}
+async function waterPlant(owner) {
+  if (!S.me) { openCard("who"); return; }
+  const st = plantState(owner);
+  if (!st) return;
+  if (!st.canWater) { toast(st.ready ? "다 자랐어요!" : "아직 촉촉해요. " + durText(st.wait) + " 뒤에 또 줄 수 있어요."); return; }
+  const now = new Date().toISOString();
+  const ok = owner === S.me
+    ? await saveMine((L) => { const g = Object.assign({}, L.garden); g.waters = (Array.isArray(g.waters) ? g.waters : []).concat([now]); L.garden = g; })
+    : await saveMine((L) => { L.helps = (Array.isArray(L.helps) ? L.helps : []).concat([{ to: owner, pid: st.p.id, at: now }]); });
+  if (!ok) return;
+  sfx("tick"); setTimeout(() => sfx("check"), 160);
+  potFx(owner, "waterfx", "<i></i><i></i><i></i><i></i>");
+  const ns = plantState(owner);
+  if (owner === S.me) toast(ns && ns.ready ? "✨ " + ns.sd.name + "이(가) 다 자랐어요! 화분을 눌러 수확해요." : "💧 물을 줬어요 (" + (ns ? ns.grow + "/" + ns.sd.need : "") + ")");
+  else {
+    toast("💧 " + byId(owner).name + " 님 화분에 물을 줬어요! +" + HELP_GOLD + " 골드");
+    try { const row = await store.sendChat({ member: S.me, text: owner + "|" + st.p.id, kind: "garden" }); if (row) addChat(row); } catch (e) {}
+  }
+}
+async function harvestPlant() {
+  const st = plantState(S.me); if (!st || !st.ready) return;
+  const sd = st.sd;
+  const ok = await saveMine((L) => { const g = Object.assign({}, L.garden); g.harvests = (Array.isArray(g.harvests) ? g.harvests : []).concat([{ seed: sd.id, at: new Date().toISOString(), gold: sd.gold }]); g.plant = null; g.waters = []; L.garden = g; });
+  if (!ok) return;
+  sfx("check"); hopPal(S.me);
+  const pot = document.querySelector('.vpot[data-pot="' + S.me + '"]');
+  if (pot) { checkFx(pot, 0); const b = document.body.lastChild && document.body.lastChild.querySelector && document.body.lastChild.querySelector("b"); if (b) b.textContent = "+" + sd.gold + " 골드"; }
+  toast("🧺 " + sd.icon + " " + sd.name + " 수확! +" + sd.gold + " 골드", true);
+  announce(sd.icon + " " + byId(S.me).name + " 님이 " + sd.name + "을(를) 수확했어요! +" + sd.gold + " 골드");
+}
+
 /* ---------- 입력 ---------- */
 document.addEventListener("click", async (e) => {
+  const pot = e.target.closest("[data-pot]"); if (pot) { if (S.say) exitWalk(true); if (S.card && S.card.type === "garden" && S.card.id === pot.dataset.pot) closeCard(); else openCard({ type: "garden", id: pot.dataset.pot }); return; }
+  const sdb = e.target.closest("[data-seed]"); if (sdb) { if (!sdb.disabled) plantSeed(sdb.dataset.seed); return; }
+  const wtb = e.target.closest("[data-water]"); if (wtb) { waterPlant(wtb.dataset.water); return; }
+  if (e.target.closest("[data-harvest]")) { harvestPlant(); return; }
   const stp = e.target.closest("[data-status]");
   if (stp && stp.dataset.status === S.me) { if (S.say) exitWalk(true); if (S.card === "status") closeCard(); else openCard("status"); return; }
   const sset = e.target.closest("[data-setstatus]"); if (sset) { const p = STATUS_PRESETS[+sset.dataset.setstatus]; if (p) { await setStatus(p[0], p[1]); sfx("add"); closeCard(); } return; }

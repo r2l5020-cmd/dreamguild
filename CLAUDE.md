@@ -46,6 +46,12 @@
 - 응원 `layout.kudos [{to,day,at}]` + dg_chat kind 'kudos'(text "받는id|고생했어요") — 받는 사람 +`KUDOS_XP`(3), 보낸 사람 +`KUDOS_SEND_XP`(1), 한 사람에게 하루 한 번. 동료 작은 카드·프로젝트 카드의 「👏」.
 - `xpOf` = 할 일 XP + `bonusXp()`. 레벨업 축하는 `levelCheck(id, before)` 한 곳.
 
+## 마을 텃밭 (2026-11-30, 웹·프로그램)
+한가할 때 잠깐씩 들르는 놀이. 집 오른쪽 아래 `.vpot`(`paintPots()`, 1분마다 다시 그림) → 카드 `{type:"garden"}` `gardenHTML`.
+- 내 화분 `layout.garden {plant:{id,seed,at}, waters:[시각], harvests:[{seed,at,gold}]}`, 동료 화분에 준 물은 내 `layout.helps [{to,pid,at}]`(각자 자기 기록만 저장 — 남의 layout은 안 고쳐요). `watersOf(id)`가 둘을 합쳐요.
+- `SEEDS`(선인장 2번/8골드 … 벚꽃나무 8번/60골드 Lv5). 물은 화분마다 `WATER_GAP`(2시간)에 한 번, 누가 주든. need번 받으면 다 자라고(✨) 주인이 수확.
+- 골드 = XP − 산 옷 + `gardenGold()`(수확 골드 + 동료에게 준 물 × `HELP_GOLD` 2). 동료 화분 물 주기는 dg_chat kind 'garden'(text "주인id|plant id")으로 알려요.
+
 ## 게임 수치
 - 경험치: S 10, M 30, L 60. 다음 레벨까지 100+20(lv-1). 최대 Lv20.
 - HP: 평일 9시에 가득 → 18시까지 최대치의 90%가 닳아요. 회복 스킬로 다시 채워요. MP는 할 일을 끝내면 쌓이고, 스킬에 써요.
