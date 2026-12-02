@@ -5,7 +5,7 @@ const r = (x, y, w, h, f, extra) => '<rect x="' + x + '" y="' + y + '" width="' 
 const ro = (x, y, w, h, f) => r(x, y, w, h, f, ' stroke="' + O + '" stroke-width="2"');
 const c = (x, y, rr, f, extra) => '<circle cx="' + x + '" cy="' + y + '" r="' + rr + '" fill="' + f + '"' + (extra || "") + "/>";
 const p = (d, f, extra) => '<path d="' + d + '" fill="' + f + '"' + (extra || "") + "/>";
-const MEMBER_COLOR = { youngmin: "#5C6A40", seonhan: "#4F74C8", hyein: "#9B6FD1", siwon: "#D2603A", jina: "#E6E0D6", eunhwan: "#4F7A3A" };
+const MEMBER_COLOR = { youngmin: "#5C6A40", seonhan: "#4F74C8", hyein: "#9B6FD1", siwon: "#D2603A", jina: "#E6E0D6", eunhwan: "#4F7A3A", sungkyung: "#F27A9B" };
 
 /* place: floor(바닥에 놓는 가구) / wall(벽에 거는 장식) / rug(바닥 깔개, 맨 아래) */
 const ITEMS = [
@@ -90,6 +90,15 @@ const ITEMS = [
     art: () => ro(2, 4, 40, 30, "#B98A55") + r(7, 9, 30, 20, "#F2B8CF") + ro(48, 2, 30, 40, "#2A3550") + r(53, 7, 20, 30, "#F5C451") + ro(84, 10, 34, 26, "#B98A55") + r(89, 15, 24, 16, "#BFE3A3") + ro(20, 40, 30, 20, "#8A5A33") + r(25, 45, 20, 10, "#7FB3E8") + ro(60, 46, 40, 14, "#B98A55") + r(65, 49, 30, 8, "#F2A58C") },
   { id: "masterpiece", cls: "jina", name: "거장의 대작", lv: 20, place: "wall", w: 104, h: 76, x: 70, y: 56,
     art: () => ro(2, 2, 100, 72, "#C98A2A") + r(8, 8, 88, 60, "#2A3550") + c(70, 24, 10, "#F5C451") + p("M8 68 L30 36 L46 52 L62 32 L96 68 Z", "#4F74C8") + p("M8 68 L24 50 L40 62 L56 46 L96 68 Z", "#6FA45A") + p("M14 18 Q24 10 34 18 Q44 26 54 16", "none", ' stroke="#F4E9F0" stroke-width="3" opacity=".8"') },
+
+  { id: "vanity", cls: "sungkyung", name: "화장대 거울", lv: 5, place: "floor", w: 60, h: 92, x: 86, y: 92,
+    art: () => ro(4, 46, 52, 10, "#F2B8CF") + r(9, 56, 5, 34, "#B98A55") + r(46, 56, 5, 34, "#B98A55") + p("M30 4 C14 4 10 16 10 25 C10 36 18 44 30 44 C42 44 50 36 50 25 C50 16 46 4 30 4 Z", "#E8C46A", ' stroke="' + O + '" stroke-width="2"') + p("M30 9 C19 9 15 18 15 25 C15 33 21 39 30 39 C39 39 45 33 45 25 C45 18 41 9 30 9 Z", "#DDF0FF") + p("M21 18 Q24 12 30 12", "none", ' stroke="#fff" stroke-width="3"') + ro(12, 38, 6, 9, "#E05A4F") + c(42, 42, 4, "#9B6FD1", ' stroke="' + O + '" stroke-width="1.5"') },
+  { id: "cover", cls: "sungkyung", name: "잡지 표지 액자", lv: 10, place: "wall", w: 58, h: 76, x: 52, y: 40,
+    art: () => ro(2, 2, 54, 72, "#3B2A1E") + r(6, 6, 46, 64, "#FFF8EA") + r(6, 6, 46, 14, "#E88AA6") + '<text x="29" y="17" text-anchor="middle" font-family="Galmuri11, monospace" font-size="9" font-weight="700" fill="#fff">DREAM</text>' + p("M15 66 Q29 46 43 66 Z", "#B0B6C4") + p("M17 44 Q17 28 29 28 Q41 28 41 44 L41 60 L36 60 L36 42 Q29 36 22 42 L22 60 L17 60 Z", "#231C22") + c(29, 42, 8, "#F6D9B8") + c(26, 41, 1, O) + c(32, 41, 1, O) + p("M26 45 Q29 47 32 45", "none", ' stroke="#D6334F" stroke-width="1.2"') + r(10, 24, 12, 2, "#D6334F") },
+  { id: "mannequin", cls: "sungkyung", name: "드레스 마네킹", lv: 15, place: "floor", w: 48, h: 100, x: 30, y: 88,
+    art: () => c(24, 8, 6, "#E6E0D6", ' stroke="' + O + '" stroke-width="2"') + p("M14 16 Q24 12 34 16 L30 34 L42 84 L6 84 L18 34 Z", "#F27A9B", ' stroke="' + O + '" stroke-width="2"') + p("M18 34 L30 34", "none", ' stroke="#F5C451" stroke-width="3"') + c(20, 50, 1.5, "#fff") + c(29, 60, 1.5, "#fff") + c(21, 72, 1.5, "#fff") + c(33, 76, 1.5, "#fff") + r(23, 84, 2, 8, "#8A5A33") + ro(12, 92, 24, 6, "#8A5A33") },
+  { id: "crowncase", cls: "sungkyung", name: "왕관 진열장", lv: 20, place: "wall", w: 70, h: 70, x: 74, y: 60,
+    art: () => ro(2, 2, 66, 66, "#C98A2A") + r(7, 7, 56, 56, "#2A3550") + p("M17 40 L13 18 L24 28 L35 12 L46 28 L57 18 L53 40 Z", "#F5C451", ' stroke="' + O + '" stroke-width="2"') + c(35, 30, 3.5, "#F27A9B") + c(24, 34, 2.5, "#FFFFFF") + c(46, 34, 2.5, "#FFFFFF") + p("M10 46 L60 46 L56 58 L14 58 Z", "#FFF8EA") + '<text x="35" y="55" text-anchor="middle" font-family="Galmuri11, monospace" font-size="6.5" font-weight="700" fill="#C4453F">MISS DREAM</text>' + c(16, 14, 1.5, "#fff") + c(56, 12, 1.2, "#fff") },
 
   { id: "mic", cls: "hyein", name: "마이크 스탠드", lv: 5, place: "floor", w: 36, h: 96, x: 90, y: 92,
     art: () => ro(10, 2, 16, 22, "#3B2A1E") + r(12, 4, 12, 18, "#8696BA") + r(16, 24, 4, 64, "#3B2A1E") + p("M4 94 L18 84 L32 94", "none", ' stroke="' + O + '" stroke-width="4"') },

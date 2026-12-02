@@ -87,6 +87,19 @@
       box(4, 26, 14, 10, WD) + r(5, 27, 12, 8, GL) + r(7, 30, 8, 1, "#fff") + r(11, 28, 2, 5, "#fff") + r(8, 29, 1, 3, "#fff") + r(5, 27, 2, 1, "#fff") +
       box(22, 26, 8, 14, WD2) + r(24, 28, 4, 5, GL) + r(28, 34, 1, 1, G) +
       r(33, 32, 4, 1, O) + r(33, 33, 1, 1, O) + r(36, 33, 1, 1, O) + box(32, 34, 6, 6, "#b8453f") + r(33, 36, 4, 1, G),
+    // 성경 팀장님의 스튜디오 — 분홍 디자인 스튜디오, 지붕 위 왕관 간판, 잡지 쇼윈도, 장미 덤불
+    sungkyung: () => {
+      const cm = { O: O, G: G, P: "#f27a9b", B: "#4f9be0", W: W };
+      const crown = ["O....OO....O", "OGO.OGGO.OGO", "OGGOGGGGOGGO", "OGGGGGGGGGGO", "OGPGGBBGGPGO", "OOOOOOOOOOOO"];
+      let s = "";
+      crown.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== ".") s += r(14 + x, 3 + y, 1, 1, cm[ch]); }));
+      return s + r(19, 9, 2, 4, O) +
+        box(2, 16, 36, 24, "#f8d3dc") + box(0, 13, 40, 4, "#d9708f") + r(1, 14, 38, 1, "#e98fab") +
+        box(6, 18, 28, 6, W) + [8, 11, 14, 17, 20, 23, 26, 29].map((x, i) => r(x, 20, 2, 2, i % 2 ? "#e88aa6" : "#c4453f")).join("") +
+        box(4, 26, 14, 10, WD) + r(5, 27, 12, 8, GL) + box(7, 28, 6, 7, "#fff") + r(8, 29, 4, 2, "#e88aa6") + r(8, 32, 4, 1, O) + r(8, 33, 3, 1, "#b0b6c4") + r(14, 28, 2, 2, "#fff") +
+        box(22, 26, 8, 14, "#b8456a") + r(24, 28, 4, 5, GL) + r(28, 34, 1, 1, G) +
+        box(32, 33, 6, 7, "#6fa34f") + r(33, 34, 1, 1, "#e05a4f") + r(35, 35, 1, 1, "#f27a9b") + r(34, 37, 1, 1, "#fff") + r(36, 37, 1, 1, "#e05a4f");
+    },
   };
 
   // 마을 옷가게 — 분홍 벽, 민트 차양, 쇼윈도의 원피스, 옷걸이 간판
@@ -115,9 +128,9 @@
     const draw = HOUSES[m.id];
     if (!draw) return;
     html += '<div class="vcol"><div class="vboard" data-board="' + m.id + '"></div><div class="vhouse" data-house="' + m.id + '" role="button" tabindex="0" aria-label="' + m.place + ' 방 구경하기"><span class="vlabel">' + m.place + "</span>" + svg(40, 40, draw(), "vart") + "</div></div>";
-    if (i % 2 === 1 && i < MEMBERS.length - 1) html += tree((i + 1) / 2);
+    if (i % 2 === 1 && i < MEMBERS.length - 2) html += tree((i + 1) / 2);
   });
-  html += tree(1) + "</div>";
+  html += (MEMBERS.length % 2 ? "" : tree(1)) + "</div>"; // 7채면 끝 나무를 빼서 마지막 화분이 화면 밖으로 안 나가게
   v.innerHTML = html;
   document.body.insertBefore(v, document.body.firstChild);
   if (typeof paintBoards === "function") paintBoards();

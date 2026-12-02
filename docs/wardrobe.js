@@ -9,9 +9,9 @@ const SLOTS = [
   { id: "back", name: "등" },
   { id: "hand", name: "손" },
 ];
-const SPRITE_W = { youngmin: 104, seonhan: 104, hyein: 122, siwon: 95, jina: 124, eunhwan: 110 };
+const SPRITE_W = { youngmin: 104, seonhan: 104, hyein: 122, siwon: 95, jina: 124, eunhwan: 110, sungkyung: 124 };
 /* 머리 너비에 맞춰 모자 가로 크기를 조절해요 (머리 반폭 / 47) */
-const HEAD_K = { youngmin: 1, seonhan: 0.99, hyein: 1.02, siwon: 0.96, jina: 1.01, eunhwan: 1.06 };
+const HEAD_K = { youngmin: 1, seonhan: 0.99, hyein: 1.02, siwon: 0.96, jina: 1.01, eunhwan: 1.06, sungkyung: 1.01 };
 
 const OUTFITS = (function () {
   const OL = "#3b2a1e", G = "#f5c451", WH = "#fff4dc";
@@ -169,6 +169,19 @@ const OUTFITS = (function () {
       art: () => brush(G, "#7a64b4", F("M43.6,88 L48.4,88 L48.2,85 L43.8,85Z", G) + F("M43,82 Q46,79 49,82 L48.6,84 Q46,82 43.4,84Z", "#e05a4f") + F("M44.5,76 Q46,73 47.5,76 L47.5,79 Q46,77 44.5,79Z", "#4f9be0")) },
     { id: "jn_wings", cls: "jina", slot: "back", name: "물감 날개", price: 500, lv: 15,
       art: () => wings(["#f27a9b", "#f5c451", "#8dbb5e", "#4f9be0", "#b48be0"]) },
+    /* 성경 · 미스코리아 디자이너 */
+    { id: "sk_pen", cls: "sungkyung", slot: "hand", name: "핑크 디자인 펜", price: 60,
+      art: () => T("M46,166 L46,104", "#f27a9b", 3.5) + RR(42.5, 96, 7, 10, 2, "#cfd8dc") + P("M43,97 L46,84 L49,97 Z", "#3b2a1e", 2) + Cf(46, 130, 2, "#fff", 0.7) },
+    { id: "sk_bouquet", cls: "sungkyung", slot: "hand", name: "장미 꽃다발", price: 110,
+      art: () => P("M32,124 L52,124 L46,160 L38,160 Z", "#fff4dc") + L("M36,140 L48,140", "#f27a9b", 2) + C(36, 118, 7, "#e05a4f") + C(48, 117, 7, "#f27a9b") + C(42, 109, 7.5, "#fff") + C(42, 124, 6, "#f9a8c4") + L("M42,109 m-2.5,0 a2.5,2.5 0 1 1 2.5,2.5", "#e3c8b0", 1.2) + F("M28,122 Q31,114 35,121Z", "#6fa34f") + F("M56,121 Q53,113 49,120Z", "#6fa34f") },
+    { id: "sk_glasses", cls: "sungkyung", slot: "face", name: "빨간 뿔테 안경", price: 100, lv: 3,
+      art: () => '<g fill="#fff" fill-opacity=".18" stroke="' + OL + '" stroke-width="5"><rect x="-31" y="62" width="23" height="16" rx="6"/><rect x="8" y="62" width="23" height="16" rx="6"/></g><g fill="none" stroke="#d6334f" stroke-width="2.6"><rect x="-31" y="62" width="23" height="16" rx="6"/><rect x="8" y="62" width="23" height="16" rx="6"/><path d="M-8,68 Q0,64 8,68"/></g>' },
+    { id: "sk_sash", cls: "sungkyung", slot: "neck", name: "미스코리아 어깨띠", price: 160, lv: 5,
+      art: () => P("M-38,100 L-25,95 L36,150 L24,157 Z", WH) + L("M-35,99 L28,155", "#e05a4f", 1.6) + L("M-28,97 L33,151", "#e05a4f", 1.6) + star(-4, 124, 5, G) },
+    { id: "sk_tiara", cls: "sungkyung", slot: "hat", name: "미스코리아 왕관", price: 380, lv: 10,
+      art: () => P("M-34,24 Q-33,8 -24,6 L-20,-6 L-12,4 L0,-20 L12,4 L20,-6 L24,6 Q33,8 34,24 Q0,16 -34,24 Z", G) + C(0, -6, 5, "#f27a9b") + C(-20, 2, 3.2, "#fff") + C(20, 2, 3.2, "#fff") + C(-11, 12, 2.6, "#4f9be0") + C(11, 12, 2.6, "#4f9be0") + star(30, -10, 4, "#fff", false) + star(-31, -6, 3, "#fff", false) + shine("M-28,19 Q-26,10 -20,9 Q-24,14 -24,20Z") },
+    { id: "sk_petals", cls: "sungkyung", slot: "back", name: "장미꽃잎 날개", price: 520, lv: 15,
+      art: () => wings(["#f27a9b", "#f9a8c4", "#ffd6e4", "#fff4dc"], "#e05a4f") },
     /* 은환 · 여행가이드 */
     { id: "eh_passport", cls: "eunhwan", slot: "hand", name: "여권", price: 50,
       art: () => RR(30, 130, 22, 28, 3, "#2f4f8a") + '<circle cx="41" cy="141" r="5" fill="none" stroke="' + G + '" stroke-width="1.6"/>' + L("M36,141 L46,141 M41,136 Q38,141 41,146 Q44,141 41,136", G, 1) + L("M35,151 L47,151", G, 1.5) },

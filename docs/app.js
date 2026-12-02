@@ -1267,7 +1267,7 @@ function renderCard() {
       '<div style="display:flex;gap:6px;justify-content:center;margin-top:14px"><button class="primary" data-act="quit">끄기</button><button class="ghost" data-act="miniFromQuit">최소화</button><button class="ghost" data-act="close">취소</button></div></div>';
   } else if (c === "settings") {
     html = '<div class="card hit" role="dialog" aria-label="팀 연결 설정"><button class="x" data-act="close" aria-label="닫기">✕</button><p class="big">팀 연결 설정</p>' +
-      '<p class="muted">웹 마을과 같은 Supabase 주소와 anon 키를 넣으면, 여섯 명이 같은 기록을 함께 봐요. 팀원 모두 같은 값을 넣어 주세요.</p>' +
+      '<p class="muted">웹 마을과 같은 Supabase 주소와 anon 키를 넣으면, 모두가 같은 기록을 함께 봐요. 팀원 모두 같은 값을 넣어 주세요.</p>' +
       '<form data-form="settings" style="display:flex;flex-direction:column;gap:8px;margin-top:10px">' +
       '<label class="muted" for="setUrl">Supabase 주소</label><input class="field" id="setUrl" placeholder="https://xxxx.supabase.co" value="' + esc(CONFIG.SUPABASE_URL) + '">' +
       '<label class="muted" for="setKey">anon public 키</label><input class="field" id="setKey" placeholder="eyJhbGciOi..." value="' + esc(CONFIG.SUPABASE_ANON_KEY) + '">' +
@@ -1709,6 +1709,7 @@ const JOB_FX = {
   siwon: { shot: "⚽", sname: "캐논 슛", burst: "🏆", bname: "골 세리머니", parts: ["🎉", "⚽", "🏆", "🎊"], trail: "💨", path: "bounce", tilt: 0, spin: true, color: "#4fc3ff" },
   jina: { shot: "🎨", sname: "물감 방울", burst: "🌈", bname: "무지개 붓질", parts: ["🎨", "🖌", "🌈", "💜"], trail: "●", path: "arc", tilt: 0, splat: true, color: "#a77bff" },
   eunhwan: { shot: "✈️", sname: "종이비행기", burst: "🗺", bname: "출발 깃발", parts: ["🧳", "📍", "🗺", "✈️"], trail: "☁️", path: "glide", tilt: 45, color: "#3fd99a" },
+  sungkyung: { shot: "🌹", sname: "장미 던지기", burst: "👑", bname: "왕관 런웨이", parts: ["👑", "🌹", "💐", "✨"], trail: "✨", path: "wave", tilt: 0, color: "#ff7aa8" },
 };
 const JOB_DEF = { shot: "⭐", sname: "별 던지기", burst: "✨", bname: "반짝반짝", parts: ["✨", "⭐", "💫"], trail: "✦", path: "straight", tilt: 0, color: "#ffd84a" };
 const skillTier = (lv) => (lv < 5 ? 1 : lv < 10 ? 2 : lv < 15 ? 3 : 4);

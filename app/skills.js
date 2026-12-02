@@ -6,7 +6,8 @@
 const MP_GAIN = { S: 5, M: 10, L: 20 };
 const STAT_BONUS = { // 직업별 성장 보정
   youngmin: { hp: 1.2, mp: 1.0 }, siwon: { hp: 1.1, mp: 1.0 }, seonhan: { hp: 1.0, mp: 1.2 },
-  jina: { hp: 1.0, mp: 1.2 }, hyein: { hp: 1.0, mp: 1.1 }, eunhwan: { hp: 1.1, mp: 1.1 }
+  jina: { hp: 1.0, mp: 1.2 }, hyein: { hp: 1.0, mp: 1.1 }, eunhwan: { hp: 1.1, mp: 1.1 },
+  sungkyung: { hp: 1.1, mp: 1.1 }
 };
 const maxHP = (id, lv) => Math.round((100 + 10 * (lv - 1)) * (STAT_BONUS[id] || { hp: 1 }).hp);
 const maxMP = (id, lv) => Math.round((50 + 5 * (lv - 1)) * (STAT_BONUS[id] || { mp: 1 }).mp);
@@ -36,6 +37,10 @@ const SKILLS = {
   hyein: [
     { id: "cheer", name: "응원가", lv: 1, cost: 20, target: "team", hp: 10, icon: "🎵", desc: "팀 전체 HP +10 회복" },
     { id: "encore", name: "앙코르", lv: 10, cost: 35, target: "one", hp: 40, icon: "🎭", desc: "동료 1명 HP +40 회복" }
+  ],
+  sungkyung: [
+    { id: "smile", name: "반짝 미소", lv: 1, cost: 15, target: "one", hp: 20, icon: "😊", desc: "동료 1명 HP +20 회복 (미소만 봐도 힘이 나요)" },
+    { id: "cheerup", name: "팀장님 격려", lv: 10, cost: 35, target: "team", hp: 10, mp: 5, icon: "👑", desc: "팀 전체 HP +10 회복, MP +5" }
   ]
 };
 const PASSIVES = {
@@ -44,7 +49,8 @@ const PASSIVES = {
   youngmin: { name: "규율", desc: "월요일에 그 주 할 일을 3개 이상 적어 두면 MP +20." },
   eunhwan: { name: "여권 도장", desc: "한 주에 S·M·L 크기를 모두 한 번씩 끝내면 MP +20." },
   jina: { name: "영감", desc: "한 주에 S 할 일을 3개 끝내면 MP +15." },
-  hyein: { name: "커튼콜", desc: "금요일에 끝낸 일은 MP를 두 배로 받아요." }
+  hyein: { name: "커튼콜", desc: "금요일에 끝낸 일은 MP를 두 배로 받아요." },
+  sungkyung: { name: "동안 비결", desc: "아침 10시 전에 끝낸 일은 MP를 1.5배로 받아요." }
 };
 const skillOf = (member, sid) => (SKILLS[member] || []).find((s) => s.id === sid);
 const dayOf = (iso) => ymd(new Date(iso));
@@ -86,6 +92,7 @@ function mpNow(id, lv, tasks, skills, weekMon) {
   mineDone.forEach((t) => {
     let g = MP_GAIN[t.size] || 0;
     if (id === "hyein" && new Date(t.done_at).getDay() === 5) g *= 2;
+    if (id === "sungkyung" && new Date(t.done_at).getHours() < 10) g = Math.round(g * 1.5);
     ev.push({ at: t.done_at, d: g });
     if (id === "siwon" && tasks.some((o) => o.member !== id && o.done && o.done_at && dayOf(o.done_at) === dayOf(t.done_at) && o.done_at <= t.done_at)) ev.push({ at: t.done_at, d: 5 });
     sizesDone.add(t.size); if (id === "eunhwan" && !passportGiven && sizesDone.size === 3) { passportGiven = true; ev.push({ at: t.done_at, d: 20 }); }
